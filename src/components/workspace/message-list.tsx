@@ -1,12 +1,37 @@
 "use client";
 
+import type { ChatStarter } from "@/lib/starters";
 import type { Message } from "@/lib/types";
 
-export function MessageList({ messages, empty }: { messages: Message[]; empty: string }) {
+export function MessageList({
+  messages,
+  empty,
+  starters,
+  onStarter,
+}: {
+  messages: Message[];
+  empty: string;
+  starters?: ChatStarter[];
+  onStarter?: (text: string) => void;
+}) {
   if (messages.length === 0) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center px-8 py-20 text-center">
-        <div className="mb-3 text-[15px] font-medium text-white/55">{empty}</div>
+      <div className="flex flex-1 flex-col items-center justify-center px-8 py-16 text-center">
+        <div className="mb-5 text-[15px] font-medium text-white/55">{empty}</div>
+        {starters && onStarter ? (
+          <div className="flex flex-wrap justify-center gap-2">
+            {starters.map((starter) => (
+              <button
+                key={starter.text}
+                type="button"
+                onClick={() => onStarter(starter.text)}
+                className="chip"
+              >
+                {starter.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
     );
   }

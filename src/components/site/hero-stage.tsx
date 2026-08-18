@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { BOT_CATALOG, botDisplayName, botJob } from "@/lib/bots";
+import { t } from "@/lib/i18n";
+import { chatStarters } from "@/lib/starters";
 import { useLocale } from "./locale-provider";
 
 export function HeroStage() {
   const { locale } = useLocale();
+  const copy = (key: Parameters<typeof t>[1]) => t(locale, key);
+  const starters = chatStarters(locale);
 
   return (
     <div className="relative mx-auto w-full max-w-[420px]">
@@ -25,33 +28,30 @@ export function HeroStage() {
           <div className="flex items-center justify-between px-5 pb-1 pt-5">
             <div>
               <div className="text-[10px] uppercase tracking-[0.22em] text-white/35">XA1</div>
-              <div className="text-xl font-semibold tracking-tight">
-                {locale === "fr" ? "Équipe" : "Team"}
-              </div>
+              <div className="text-xl font-semibold tracking-tight">{copy("tabChat")}</div>
             </div>
             <span className="live-dot">{locale === "fr" ? "en ligne" : "live"}</span>
           </div>
-          <div className="mt-1 flex-1 space-y-2 overflow-hidden px-4">
-            {BOT_CATALOG.slice(0, 5).map((bot, index) => (
-              <div
-                key={bot.id}
-                className="rise-card rounded-2xl bg-[#1c1c1e] px-3 py-2.5"
-                style={{ animationDelay: `${index * 90}ms` }}
-              >
-                <div className="flex items-center gap-2">
-                  <span
-                    className="flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-semibold text-black"
-                    style={{ background: bot.accent }}
-                  >
-                    {botDisplayName(bot, locale).slice(0, 1)}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium">{botDisplayName(bot, locale)}</div>
-                    <div className="truncate text-[11px] text-white/45">{botJob(bot, locale)}</div>
-                  </div>
-                </div>
-              </div>
-            ))}
+          <div className="mt-3 flex flex-1 flex-col items-center justify-center px-6 text-center">
+            <p className="text-[14px] text-white/50">{copy("emptyChat")}</p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {starters.map((starter) => (
+                <span key={starter.text} className="chip">
+                  {starter.label}
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="tabbar">
+            <div className="tab-item on">
+              <span>{copy("tabChat")}</span>
+            </div>
+            <div className="tab-item">
+              <span>{copy("tabTeam")}</span>
+            </div>
+            <div className="tab-item">
+              <span>{copy("tabPhone")}</span>
+            </div>
           </div>
           <Link
             href="/app"

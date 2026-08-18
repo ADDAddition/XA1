@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { DEFAULT_OLLAMA_MODEL, IPHONE_SHORTCUT_URL, IOS_APPS, OLLAMA_MODELS } from "@/lib/constants";
-import { normalizeOllamaUrl, pingOllama } from "@/lib/ollama";
-import { emptySheet } from "@/lib/tables";
 import { t } from "@/lib/i18n";
+import { normalizeOllamaUrl, pingOllama } from "@/lib/ollama";
+import { xa1ShortcutRecipe } from "@/lib/shortcut-recipe";
+import { emptySheet } from "@/lib/tables";
 import { useWorkspace } from "@/lib/store";
 import { DeskRdp } from "./desk-rdp";
 import { SheetEditor } from "./sheet-editor";
@@ -14,6 +15,7 @@ export function PhonePane() {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
   const fr = locale === "fr";
   const copy = (key: Parameters<typeof t>[1]) => t(locale, key);
 
@@ -90,6 +92,23 @@ export function PhonePane() {
       >
         {copy("shortcut")}
       </a>
+      <details className="rounded-3xl bg-[#1c1c1e] px-4 py-3">
+        <summary className="cursor-pointer text-sm font-medium">{copy("shortcutRecipeTitle")}</summary>
+        <pre className="mt-3 whitespace-pre-wrap text-[12px] leading-relaxed text-white/55">
+          {xa1ShortcutRecipe(locale)}
+        </pre>
+        <button
+          type="button"
+          onClick={async () => {
+            await navigator.clipboard.writeText(xa1ShortcutRecipe(locale));
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 1600);
+          }}
+          className="mt-3 h-10 w-full rounded-2xl bg-white text-sm font-semibold text-black"
+        >
+          {copied ? copy("copied") : copy("copyRecipe")}
+        </button>
+      </details>
       <p className="text-[12px] leading-relaxed text-white/35">{copy("phoneHonest")}</p>
 
       <details className="rounded-3xl bg-[#1c1c1e] px-4 py-3">

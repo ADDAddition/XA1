@@ -1,34 +1,38 @@
 "use client";
 
-import { useMemo, useRef, useState, type TouchEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type UIEvent } from "react";
 import Link from "next/link";
 import { botDisplayName, botJob } from "@/lib/bots";
 import { t } from "@/lib/i18n";
+import { scrollLeftForTab, tabFromScroll, tabIndex, WORKSPACE_TABS } from "@/lib/pager";
+import { agentOnIsLive, pendingJobs, queuedActions } from "@/lib/pending";
+import { chatStarters } from "@/lib/starters";
 import { useWorkspace } from "@/lib/store";
 import type { BotId, Message, WorkspaceTab } from "@/lib/types";
 import { assertNever } from "@/lib/types";
 import { Composer } from "./composer";
 import { MessageList } from "./message-list";
+import { PendingBar } from "./pending-bar";
 import { PhonePane } from "./phone-pane";
 import { SearchPanel } from "./search-panel";
 
-const TABS: WorkspaceTab[] = ["chat", "team", "phone"];
-
-function tabIndex(tab: WorkspaceTab): number {
-  return TABS.indexOf(tab);
-}
-
 export function WorkspaceApp() {
-  const { state, locale, setLocale, send, toggleAlwaysOn, addFile, ollama } = useWorkspace();
+  const { state, locale, setLocale, send, toggleAlwaysOn, addFile, setJobStatus, ollama } =
+    useWorkspace();
   const [tab, setTab] = useState<WorkspaceTab>("chat");
   const [activeBot, setActiveBot] = useState<BotId | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [filesOpen, setFilesOpen] = useState(false);
-  const touch = useRef<{ x: number; y: number } | null>(null);
+  const [visible, setVisible] = useState(true);
+  const pagerRef = useRef<HTMLDivElement>(null);
+  const fromBar = useRef(false);
   const copy = (key: Parameters<typeof t>[1]) => t(locale, key);
   const bot = state.bots.find((item) => item.id === activeBot) ?? null;
   const fr = locale === "fr";
   const fileRef = useRef<HTMLInputElement>(null);
+  const live = agentOnIsLive(state.alwaysOn, visible);
+  const jobs = pendingJobs(state.jobs);
+  const queued = queuedActions(state.chat);
 
   const title = useMemo(() => {
     switch (tab) {
@@ -45,28 +49,44 @@ export function WorkspaceApp() {
     }
   }, [tab, bot, locale]);
 
+  useEffect(() => {
+    function syncVisible() {
+      setVisible(document.visibilityState === "visible");
+    }
+    syncVisible();
+    document.addEventListener("visibilitychange", syncVisible);
+    return () => document.removeEventListener("visibilitychange", syncVisible);
+  }, []);
+
+  useEffect(() => {
+    const el = pagerRef.current;
+    if (!el) return;
+    const align = () => {
+      el.scrollTo({ left: scrollLeftForTab(tab, el.clientWidth), behavior: "auto" });
+    };
+    const observer = new ResizeObserver(align);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [tab]);
+
   function go(next: WorkspaceTab) {
     if (next === "team" && tab !== "team") setActiveBot(null);
     setTab(next);
+    const el = pagerRef.current;
+    if (!el) return;
+    fromBar.current = true;
+    el.scrollTo({ left: scrollLeftForTab(next, el.clientWidth), behavior: "smooth" });
+    window.setTimeout(() => {
+      fromBar.current = false;
+    }, 420);
   }
 
-  function onTouchStart(event: TouchEvent) {
-    const point = event.changedTouches[0];
-    if (!point) return;
-    touch.current = { x: point.clientX, y: point.clientY };
-  }
-
-  function onTouchEnd(event: TouchEvent) {
-    const start = touch.current;
-    const point = event.changedTouches[0];
-    touch.current = null;
-    if (!start || !point) return;
-    const dx = point.clientX - start.x;
-    const dy = point.clientY - start.y;
-    if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy)) return;
-    const index = tabIndex(tab);
-    if (dx < 0 && index < TABS.length - 1) go(TABS[index + 1]);
-    if (dx > 0 && index > 0) go(TABS[index - 1]);
+  function onPagerScroll(event: UIEvent<HTMLDivElement>) {
+    if (fromBar.current) return;
+    const next = tabFromScroll(event.currentTarget.scrollLeft, event.currentTarget.clientWidth);
+    if (next === tab) return;
+    if (next === "team" && tab !== "team") setActiveBot(null);
+    setTab(next);
   }
 
   function onSend(text: string, media?: Message["media"]) {
@@ -74,12 +94,15 @@ export function WorkspaceApp() {
   }
 
   return (
-    <div className="app-shell safe-pad" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+    <div className="app-shell safe-pad">
       <header className="flex items-end justify-between px-5 pb-2 pt-2">
         <div>
           <div className="flex items-center gap-2 text-[12px] text-white/40">
             <span className="font-semibold tracking-tight text-white/70">XA1</span>
-            {state.alwaysOn ? <span className="live-dot">{fr ? "Live" : "Live"}</span> : null}
+            {live ? <span className="live-dot">{fr ? "Live" : "Live"}</span> : null}
+            {state.alwaysOn && !visible ? (
+              <span className="text-[11px] text-white/30">{copy("agentPaused")}</span>
+            ) : null}
             {ollama.armed ? <span className="text-[11px] text-white/30">{ollama.model}</span> : null}
           </div>
           <h1 className="text-[34px] font-bold tracking-tight">{title}</h1>
@@ -95,16 +118,29 @@ export function WorkspaceApp() {
 
       <div className="relative min-h-0 flex-1 overflow-hidden">
         <div
-          className="flex h-full w-[300%] transition-transform duration-300 ease-out"
-          style={{ transform: `translateX(-${tabIndex(tab) * 33.333}%)` }}
+          ref={pagerRef}
+          className="pager no-scrollbar"
+          onScroll={onPagerScroll}
         >
-          <section className="h-full w-1/3 overflow-y-auto no-scrollbar">
+          <section className="pager-pane no-scrollbar">
             <div className="mx-auto flex min-h-full max-w-lg flex-col">
-              <MessageList messages={state.chat} empty={copy("emptyChat")} />
+              <PendingBar
+                jobs={jobs}
+                queued={queued}
+                locale={locale}
+                onApprove={(id) => setJobStatus(id, "done")}
+                onReject={(id) => setJobStatus(id, "rejected")}
+              />
+              <MessageList
+                messages={state.chat}
+                empty={copy("emptyChat")}
+                starters={chatStarters(locale)}
+                onStarter={(text) => void send(text)}
+              />
             </div>
           </section>
 
-          <section className="h-full w-1/3 overflow-y-auto no-scrollbar">
+          <section className="pager-pane no-scrollbar">
             {!bot ? (
               <div className="mx-auto max-w-lg px-4 pb-8">
                 <p className="mb-4 text-[15px] text-white/45">{copy("teamSub")}</p>
@@ -146,7 +182,7 @@ export function WorkspaceApp() {
             )}
           </section>
 
-          <section className="h-full w-1/3 overflow-y-auto no-scrollbar">
+          <section className="pager-pane no-scrollbar">
             <PhonePane />
           </section>
         </div>
@@ -205,31 +241,38 @@ export function WorkspaceApp() {
       />
 
       <nav className="tabbar">
-        <TabItem
-          active={tab === "chat"}
-          label={copy("tabChat")}
-          onClick={() => go("chat")}
-          icon="chat"
-        />
-        <TabItem
-          active={tab === "team"}
-          label={copy("tabTeam")}
-          onClick={() => go("team")}
-          icon="team"
-        />
-        <TabItem
-          active={tab === "phone"}
-          label={copy("tabPhone")}
-          onClick={() => go("phone")}
-          icon="phone"
-        />
+        {WORKSPACE_TABS.map((item) => (
+          <TabItem
+            key={item}
+            active={tab === item}
+            label={tabLabel(item, copy)}
+            onClick={() => go(item)}
+            icon={item}
+          />
+        ))}
       </nav>
+      <div className="home-indicator" aria-hidden="true" />
       <div className="flex justify-center gap-5 pb-1 text-[11px] text-white/22">
         <Link href="/">{fr ? "xa1.ai" : "xa1.ai"}</Link>
         <Link href="/faq">FAQ</Link>
       </div>
     </div>
   );
+}
+
+function tabLabel(tab: WorkspaceTab, copy: (key: Parameters<typeof t>[1]) => string): string {
+  switch (tab) {
+    case "chat":
+      return copy("tabChat");
+    case "team":
+      return copy("tabTeam");
+    case "phone":
+      return copy("tabPhone");
+    default: {
+      const _exhaustive: never = tab;
+      return assertNever(_exhaustive, "WorkspaceTab");
+    }
+  }
 }
 
 function TabItem({
@@ -241,7 +284,7 @@ function TabItem({
   active: boolean;
   label: string;
   onClick: () => void;
-  icon: "chat" | "team" | "phone";
+  icon: WorkspaceTab;
 }) {
   return (
     <button type="button" onClick={onClick} className={`tab-item ${active ? "on" : ""}`}>
@@ -251,28 +294,33 @@ function TabItem({
   );
 }
 
-function TabIcon({ name }: { name: "chat" | "team" | "phone" }) {
-  if (name === "chat") {
-    return (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <path d="M4 5.5A3.5 3.5 0 0 1 7.5 2h9A3.5 3.5 0 0 1 20 5.5v7A3.5 3.5 0 0 1 16.5 16H10l-4.4 3.3A.8.8 0 0 1 4 18.7V5.5Z" />
-      </svg>
-    );
+function TabIcon({ name }: { name: WorkspaceTab }) {
+  switch (name) {
+    case "chat":
+      return (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M4 5.5A3.5 3.5 0 0 1 7.5 2h9A3.5 3.5 0 0 1 20 5.5v7A3.5 3.5 0 0 1 16.5 16H10l-4.4 3.3A.8.8 0 0 1 4 18.7V5.5Z" />
+        </svg>
+      );
+    case "team":
+      return (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="9" cy="8" r="3" />
+          <circle cx="16.5" cy="9" r="2.4" />
+          <path d="M3.5 18.5c.4-3 3-4.5 5.5-4.5s5.1 1.5 5.5 4.5" />
+          <path d="M14 18.5c.2-1.6 1.4-2.8 3.2-2.8 1.7 0 2.9 1.1 3.3 2.8" />
+        </svg>
+      );
+    case "phone":
+      return (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <rect x="7" y="2" width="10" height="20" rx="2.4" />
+          <rect x="10" y="18.2" width="4" height="1.2" rx="0.6" fill="black" />
+        </svg>
+      );
+    default: {
+      const _exhaustive: never = name;
+      return assertNever(_exhaustive, "WorkspaceTab");
+    }
   }
-  if (name === "team") {
-    return (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <circle cx="9" cy="8" r="3" />
-        <circle cx="16.5" cy="9" r="2.4" />
-        <path d="M3.5 18.5c.4-3 3-4.5 5.5-4.5s5.1 1.5 5.5 4.5" />
-        <path d="M14 18.5c.2-1.6 1.4-2.8 3.2-2.8 1.7 0 2.9 1.1 3.3 2.8" />
-      </svg>
-    );
-  }
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <rect x="7" y="2" width="10" height="20" rx="2.4" />
-      <rect x="10" y="18.2" width="4" height="1.2" rx="0.6" fill="black" />
-    </svg>
-  );
 }
