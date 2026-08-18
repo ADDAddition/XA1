@@ -1,0 +1,181 @@
+import type { IosIntent } from "./types";
+
+function after(text: string, pattern: RegExp): string {
+  const cleaned = text.replace(pattern, "").trim();
+  return cleaned || text;
+}
+
+export function resolveIosIntent(raw: string): IosIntent | null {
+  const text = String(raw || "").trim();
+  if (!text) return null;
+  const low = text.toLowerCase();
+  const enc = encodeURIComponent;
+
+  if (/\b(itin[eé]raire|maps|plans|direction|navigate|aller (a|à|vers)|route vers|go to|ou est|où est)\b/i.test(text)) {
+    const query = after(text, /^.*?\b(vers|to|à|a|est)\s+/i);
+    return {
+      app: "Maps",
+      text: `Open Maps for ${query}`,
+      textFr: `Ouvrir Plans pour ${query}`,
+      url: `https://maps.apple.com/?q=${enc(query)}`,
+    };
+  }
+
+  if (/\bwhatsapp\b/i.test(low)) {
+    const body = after(text, /^.*?\bwhatsapp\b[\s:,-]*/i);
+    return {
+      app: "WhatsApp",
+      text: "Open WhatsApp with a draft",
+      textFr: "Ouvrir WhatsApp avec un brouillon",
+      url: `https://wa.me/?text=${enc(body)}`,
+    };
+  }
+
+  if (/^(sms|imessage|envoie?\s*(un\s*)?(sms|message)|text(?:e|er)?)\b/i.test(low)) {
+    const body = after(text, /^.*?\b(message|sms|imessage|texte?r?)\b[\s:,-]*/i);
+    return {
+      app: "Messages",
+      text: "Open Messages with a draft",
+      textFr: "Ouvrir Messages avec un brouillon",
+      url: `sms:&body=${enc(body)}`,
+    };
+  }
+
+  if (/\b(appelle|appeler|call|tel|phone)\b/i.test(low)) {
+    const number = text.replace(/[^\d+]/g, "");
+    if (number.length >= 7) {
+      return {
+        app: "Phone",
+        text: `Call ${number}`,
+        textFr: `Appeler ${number}`,
+        url: `tel:${number}`,
+      };
+    }
+  }
+
+  if (/\b(e-?mail|mail|courriel)\b/i.test(low)) {
+    const match = text.match(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/i);
+    return {
+      app: "Mail",
+      text: "Open Mail with a draft",
+      textFr: "Ouvrir Mail avec un brouillon",
+      url: `mailto:${match ? match[0] : ""}`,
+    };
+  }
+
+  if (/\b(m[eé]t[eé]o|weather)\b/i.test(low)) {
+    const place = after(text, /^.*?\b(m[eé]t[eé]o|weather)\b\s*(à|a|to|in)?\s*/i);
+    return {
+      app: "Weather",
+      text: `Check weather for ${place}`,
+      textFr: `Météo pour ${place}`,
+      url: `https://www.google.com/search?q=${enc(`weather ${place}`)}`,
+    };
+  }
+
+  if (/\byoutube\b/i.test(low)) {
+    const query = after(text, /^.*?\byoutube\b\s*/i);
+    return {
+      app: "YouTube",
+      text: `Search YouTube for ${query}`,
+      textFr: `Chercher ${query} sur YouTube`,
+      url: `https://www.youtube.com/results?search_query=${enc(query)}`,
+    };
+  }
+
+  if (/\b(musique|music|écoute|play)\b/i.test(low)) {
+    const query = after(text, /^.*?\b(musique|music|écoute|play)\b\s*/i);
+    return {
+      app: "Music",
+      text: `Search Apple Music for ${query}`,
+      textFr: `Chercher ${query} dans Musique`,
+      url: `https://music.apple.com/search?term=${enc(query)}`,
+    };
+  }
+
+  if (/\b(rappelle|rappel|remind)\b/i.test(low)) {
+    return {
+      app: "Reminders",
+      text: "Open Reminders",
+      textFr: "Ouvrir Rappels",
+      url: "x-apple-reminderkit://",
+    };
+  }
+
+  if (/\b(calendrier|agenda|calendar|rdv)\b/i.test(low)) {
+    return {
+      app: "Calendar",
+      text: "Open Calendar",
+      textFr: "Ouvrir Calendrier",
+      url: "calshow:",
+    };
+  }
+
+  if (/\bphotos?\b/i.test(low)) {
+    return {
+      app: "Photos",
+      text: "Open Photos",
+      textFr: "Ouvrir Photos",
+      url: "photos-redirect://",
+    };
+  }
+
+  if (/\b(app store|installe)\b/i.test(low)) {
+    const query = after(text, /^.*?\b(app store|installe)\b\s*/i);
+    return {
+      app: "App Store",
+      text: `Search the App Store for ${query}`,
+      textFr: `Chercher ${query} sur l’App Store`,
+      url: `https://apps.apple.com/search?term=${enc(query)}`,
+    };
+  }
+
+  if (/\bnotes?\b/i.test(low)) {
+    return {
+      app: "Notes",
+      text: "Open Notes",
+      textFr: "Ouvrir Notes",
+      url: "mobilenotes://",
+    };
+  }
+
+  if (/\b(contacts?|carnet)\b/i.test(low)) {
+    return {
+      app: "Contacts",
+      text: "Open Contacts",
+      textFr: "Ouvrir Contacts",
+      url: "contacts://",
+    };
+  }
+
+  if (/\b(raccourcis|shortcuts)\b/i.test(low)) {
+    return {
+      app: "Shortcuts",
+      text: "Open Shortcuts",
+      textFr: "Ouvrir Raccourcis",
+      url: "shortcuts://",
+    };
+  }
+
+  if (/\b(r[eé]glages|settings)\b/i.test(low)) {
+    return {
+      app: "Settings",
+      text: "Open Settings",
+      textFr: "Ouvrir Réglages",
+      url: "App-prefs:",
+    };
+  }
+
+  return null;
+}
+
+export function detectLocaleFromText(text: string): "en" | "fr" {
+  if (
+    /[àâçéèêëîïôùûüÿœ]|\b(le|la|les|un|une|des|je|tu|nous|vous|ouvre|envoie|cherche|rappelle|itinéraire)\b/i.test(
+      text,
+    )
+  ) {
+    return "fr";
+  }
+  return "en";
+}

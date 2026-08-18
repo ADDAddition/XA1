@@ -1,0 +1,76 @@
+"use client";
+
+import { SiteFooter, SiteHeader } from "@/components/site/site-chrome";
+import { useLocale } from "@/components/site/locale-provider";
+import { t } from "@/lib/i18n";
+
+const FAQS = {
+  en: [
+    {
+      q: "What is XA1?",
+      a: "XA1 is an iPhone-first personal AI agent team. You message bots like colleagues. They open native iOS apps, draft work, keep a desk running, and only come back when something needs your approval.",
+    },
+    {
+      q: "How is this different from a chatbot?",
+      a: "A chatbot answers. XA1 acts. The iPhone bot opens Maps, Messages, Mail, Notes, Calendar and Shortcuts. Comms drafts and waits. Chief delegates. The desk keeps jobs when you lock the phone.",
+    },
+    {
+      q: "Where does my data live?",
+      a: "Chats, memory, jobs and settings stay in your browser localStorage. XA1 does not store your history on our servers. Optional cloud inference is stateless.",
+    },
+    {
+      q: "How does the iPhone shortcut work?",
+      a: "Install the official XA1 iPhone shortcut. It can pass screenshots, clipboard, and system state into the agent, then run the action the agent returns — still on your device.",
+    },
+    {
+      q: "Is XA1 affiliated with xAI, Grok, or Apple?",
+      a: "No. XA1 is an independent product. The name means eXtensible Agent 1. Apple, iPhone and Shortcuts are trademarks of their owners.",
+    },
+  ],
+  fr: [
+    {
+      q: "Qu’est-ce que XA1 ?",
+      a: "XA1 est une équipe d’agents IA personnelle pensée pour iPhone. Tu écris à des bots comme à des collègues. Ils ouvrent les apps iOS, préparent le travail, gardent un bureau allumé, et reviennent seulement pour un OK.",
+    },
+    {
+      q: "En quoi ce n’est pas un chatbot ?",
+      a: "Un chatbot répond. XA1 agit. Le bot iPhone ouvre Plans, Messages, Mail, Notes, Calendrier et Raccourcis. Comms rédige et attend. Le Chef délègue. Le bureau garde les jobs quand tu verrouilles le téléphone.",
+    },
+    {
+      q: "Où vivent mes données ?",
+      a: "Chats, mémoire, jobs et réglages restent dans le localStorage du navigateur. XA1 ne stocke pas ton historique sur nos serveurs. L’inférence cloud optionnelle est sans état.",
+    },
+    {
+      q: "Comment marche le raccourci iPhone ?",
+      a: "Installe le raccourci officiel XA1. Il peut envoyer capture, presse-papiers et état système à l’agent, puis exécuter l’action renvoyée — toujours sur ton appareil.",
+    },
+    {
+      q: "XA1 est-il lié à xAI, Grok ou Apple ?",
+      a: "Non. XA1 est un produit indépendant. Le nom signifie eXtensible Agent 1. Apple, iPhone et Raccourcis sont des marques de leurs propriétaires.",
+    },
+  ],
+};
+
+export default function FaqPage() {
+  const { locale } = useLocale();
+  const items = FAQS[locale];
+
+  return (
+    <div className="min-h-screen bg-black text-white">
+      <SiteHeader />
+      <main className="mx-auto max-w-3xl space-y-8 px-5 py-16">
+        <h1 className="text-5xl font-semibold tracking-tight">{t(locale, "faqTitle")}</h1>
+        <p className="text-lg text-white/60">{t(locale, "faqSub")}</p>
+        <div className="space-y-4">
+          {items.map((item) => (
+            <article key={item.q} className="rounded-3xl border border-white/10 p-6">
+              <h2 className="text-xl font-semibold">{item.q}</h2>
+              <p className="mt-2 text-sm leading-relaxed text-white/60">{item.a}</p>
+            </article>
+          ))}
+        </div>
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}
