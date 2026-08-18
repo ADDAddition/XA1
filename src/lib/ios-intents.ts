@@ -1,4 +1,10 @@
+import { IPHONE_SHORTCUT_NAME } from "./constants";
 import type { IosIntent } from "./types";
+
+export function buildXa1ShortcutUrl(command: string): string {
+  const text = encodeURIComponent(command.trim());
+  return `shortcuts://run-shortcut?name=${encodeURIComponent(IPHONE_SHORTCUT_NAME)}&input=text&text=${text}`;
+}
 
 function after(text: string, pattern: RegExp): string {
   const cleaned = text.replace(pattern, "").trim();
@@ -148,12 +154,40 @@ export function resolveIosIntent(raw: string): IosIntent | null {
     };
   }
 
+  if (/\b(raccourci xa1|run shortcut|lance le raccourci|execute(?:r)? (?:le )?raccourci)\b/i.test(low)) {
+    return {
+      app: "Shortcuts",
+      text: "Run the XA1 shortcut",
+      textFr: "Lancer le raccourci XA1",
+      url: buildXa1ShortcutUrl(text),
+    };
+  }
+
   if (/\b(ouvre|open)\s+(raccourcis|shortcuts)\b/i.test(low)) {
     return {
       app: "Shortcuts",
       text: "Open Shortcuts",
       textFr: "Ouvrir Raccourcis",
       url: "shortcuts://",
+    };
+  }
+
+  if (/\b(safari|cherche sur le web|google|search the web)\b/i.test(low)) {
+    const query = after(text, /^.*?\b(safari|web|google|cherche|search)\b\s*(sur|on|for)?\s*/i);
+    return {
+      app: "Safari",
+      text: `Search the web for ${query}`,
+      textFr: `Chercher ${query} sur le web`,
+      url: `https://www.google.com/search?q=${enc(query)}`,
+    };
+  }
+
+  if (/\b(fichiers|files|documents)\b/i.test(low) && /\b(ouvre|open)\b/i.test(low)) {
+    return {
+      app: "Files",
+      text: "Open Files",
+      textFr: "Ouvrir Fichiers",
+      url: "shareddocuments://",
     };
   }
 

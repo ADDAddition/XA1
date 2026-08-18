@@ -4,13 +4,16 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { IPHONE_SHORTCUT_URL, IOS_APPS, STRIPE_CHECKOUT_URL } from "@/lib/constants";
 import { botDisplayName, botJob } from "@/lib/bots";
+import { emptySheet } from "@/lib/tables";
 import { t } from "@/lib/i18n";
+import { modelOfTheDay } from "@/lib/models";
 import { useWorkspace } from "@/lib/store";
 import type { BotId, WorkspaceTab } from "@/lib/types";
 import { assertNever } from "@/lib/types";
 import { Composer } from "./composer";
 import { DeskRdp } from "./desk-rdp";
 import { MessageList } from "./message-list";
+import { SheetEditor } from "./sheet-editor";
 
 function TabButton({
   id,
@@ -35,8 +38,9 @@ function TabButton({
 }
 
 export function WorkspaceApp() {
-  const { state, locale, setLocale, send, setJobStatus, toggleAlwaysOn } = useWorkspace();
-  const [tab, setTab] = useState<WorkspaceTab>("team");
+  const { state, locale, setLocale, send, setJobStatus, toggleAlwaysOn, upsertSheet } =
+    useWorkspace();
+  const [tab, setTab] = useState<WorkspaceTab>("chat");
   const [activeBot, setActiveBot] = useState<BotId | null>(null);
   const [phoneQuery, setPhoneQuery] = useState("");
   const copy = (key: Parameters<typeof t>[1]) => t(locale, key);
@@ -49,6 +53,8 @@ export function WorkspaceApp() {
         return copy("tabChat");
       case "team":
         return bot ? botDisplayName(bot, locale) : copy("teamTitle");
+      case "files":
+        return copy("filesTitle");
       case "iphone":
         return copy("iphoneTitle");
       case "desk":
@@ -64,7 +70,9 @@ export function WorkspaceApp() {
     <div className="flex min-h-[100dvh] flex-col bg-black text-white safe-pad">
       <header className="flex items-center justify-between px-4 pb-2 pt-3">
         <div>
-          <div className="text-[11px] uppercase tracking-[0.18em] text-white/35">XA1</div>
+          <div className="text-[11px] uppercase tracking-[0.18em] text-white/35">
+            XA1 · {modelOfTheDay().label}
+          </div>
           <h1 className="text-[28px] font-semibold tracking-tight">{title}</h1>
         </div>
         <div className="flex items-center gap-2">
@@ -130,6 +138,26 @@ export function WorkspaceApp() {
               ← {copy("teamTitle")}
             </button>
             <MessageList messages={bot.log} empty={botJob(bot, locale)} />
+          </div>
+        ) : null}
+
+        {tab === "files" ? (
+          <div className="mx-auto max-w-lg space-y-4 px-4 pb-8">
+            <p className="text-sm text-white/45">{copy("filesSub")}</p>
+            <button
+              type="button"
+              onClick={() =>
+                upsertSheet(emptySheet(locale === "fr" ? "Nouveau tableau" : "New sheet"))
+              }
+              className="h-11 w-full rounded-2xl bg-white text-sm font-semibold text-black"
+            >
+              {copy("newSheet")}
+            </button>
+            {state.sheets.length === 0 ? (
+              <p className="text-sm text-white/40">{copy("emptyFiles")}</p>
+            ) : (
+              state.sheets.map((sheet) => <SheetEditor key={sheet.id} sheet={sheet} />)
+            )}
           </div>
         ) : null}
 
@@ -276,7 +304,7 @@ export function WorkspaceApp() {
         </div>
       )}
 
-      <nav className="grid h-14 grid-cols-4 border-t border-white/10 bg-black/90">
+      <nav className="grid h-14 grid-cols-5 border-t border-white/10 bg-black/90">
         <TabButton id="chat" current={tab} label={copy("tabChat")} onClick={setTab} />
         <TabButton
           id="team"
@@ -287,6 +315,7 @@ export function WorkspaceApp() {
             setTab(next);
           }}
         />
+        <TabButton id="files" current={tab} label={copy("tabFiles")} onClick={setTab} />
         <TabButton id="iphone" current={tab} label={copy("tabIphone")} onClick={setTab} />
         <TabButton id="desk" current={tab} label={copy("tabDesk")} onClick={setTab} />
       </nav>

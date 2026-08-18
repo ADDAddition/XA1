@@ -2,8 +2,11 @@
 
 import Link from "next/link";
 import { IPHONE_SHORTCUT_URL, STRIPE_CHECKOUT_URL } from "@/lib/constants";
-import { BOT_CATALOG, botDisplayName, botJob } from "@/lib/bots";
+import { modelOfTheDay } from "@/lib/models";
 import { t } from "@/lib/i18n";
+import { AffiliateDock } from "./affiliate-dock";
+import { AuroraCanvas } from "./aurora-canvas";
+import { HeroStage } from "./hero-stage";
 import { useLocale } from "./locale-provider";
 
 const FEATURES = [
@@ -16,78 +19,69 @@ const FEATURES = [
 export function LandingPage() {
   const { locale } = useLocale();
   const copy = (key: Parameters<typeof t>[1]) => t(locale, key);
+  const model = modelOfTheDay();
 
   return (
-    <main>
-      <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-16 md:grid-cols-[1.1fr_0.9fr] md:py-24">
+    <main className="relative">
+      <AuroraCanvas />
+      <AffiliateDock />
+      <section className="relative z-10 mx-auto grid max-w-6xl items-center gap-12 px-5 py-16 md:grid-cols-[1.15fr_0.85fr] md:py-24">
         <div className="space-y-6">
-          <div className="inline-flex rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/60">
-            {copy("heroKicker")}
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/70">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-[#30d158]" />
+            {copy("heroKicker")} · {model.label}
           </div>
-          <h1 className="text-5xl font-semibold tracking-tight text-white md:text-7xl">
+          <h1 className="section-header text-5xl font-semibold tracking-tighter text-white md:text-7xl">
             {copy("heroTitle")}
           </h1>
-          <p className="max-w-xl text-lg leading-relaxed text-white/60">{copy("heroSub")}</p>
+          <p className="max-w-xl text-lg leading-relaxed text-white/65 md:text-2xl">{copy("heroSub")}</p>
           <div className="flex flex-wrap gap-3">
             <Link
               href="/app"
-              className="rounded-full bg-white px-6 py-3 text-sm font-semibold text-black"
+              className="rounded-2xl bg-white px-8 py-3.5 text-sm font-semibold text-black transition hover:bg-white/90"
             >
               {copy("heroCta")}
             </Link>
-            <Link
-              href="/app"
-              className="rounded-full border border-white/15 px-6 py-3 text-sm text-white"
+            <a
+              href="#what"
+              className="rounded-2xl border border-white/20 px-8 py-3.5 text-sm text-white transition hover:bg-white/5"
             >
               {copy("heroSecondary")}
-            </Link>
+            </a>
           </div>
           <p className="text-sm text-white/40">{copy("heroPrice")}</p>
         </div>
-        <div className="flex justify-center">
-          <div className="phone-frame">
-            <div className="phone-screen flex flex-col bg-black text-white">
-              <div className="px-5 pb-2 pt-6">
-                <div className="text-xs text-white/40">{copy("teamTitle")}</div>
-                <div className="mt-1 text-2xl font-semibold">XA1</div>
-              </div>
-              <div className="mt-2 flex-1 space-y-2 overflow-auto px-4">
-                {BOT_CATALOG.map((bot) => (
-                  <div key={bot.id} className="rounded-2xl bg-[#1c1c1e] px-3 py-3">
-                    <div className="text-sm font-medium">{botDisplayName(bot, locale)}</div>
-                    <div className="text-xs text-white/50">{botJob(bot, locale)}</div>
-                  </div>
-                ))}
-              </div>
-              <Link
-                href="/app"
-                className="m-3 flex h-11 items-center justify-center rounded-2xl bg-white text-sm font-semibold text-black"
-              >
-                {copy("heroCta")}
-              </Link>
-            </div>
-          </div>
-        </div>
+        <HeroStage />
       </section>
 
-      <section className="mx-auto grid max-w-6xl gap-4 px-5 pb-20 md:grid-cols-2">
+      <section id="what" className="relative z-10 mx-auto grid max-w-6xl gap-4 px-5 pb-20 md:grid-cols-2">
         {FEATURES.map(([title, body]) => (
-          <article key={title} className="rounded-[28px] border border-white/10 bg-[#111] p-6">
+          <article
+            key={title}
+            className="rounded-[28px] border border-white/10 bg-black/45 p-6 backdrop-blur-xl transition hover:border-white/20"
+          >
             <h2 className="text-2xl font-semibold tracking-tight">{copy(title)}</h2>
             <p className="mt-3 text-sm leading-relaxed text-white/55">{copy(body)}</p>
           </article>
         ))}
       </section>
 
-      <section className="mx-auto max-w-6xl px-5 pb-20">
-        <div className="rounded-[32px] border border-white/10 bg-gradient-to-b from-[#161618] to-[#0a0a0a] p-8 md:p-12">
-          <h2 className="text-3xl font-semibold tracking-tight md:text-5xl">{copy("vsTitle")}</h2>
+      <section className="relative z-10 mx-auto max-w-6xl px-5 pb-20">
+        <div className="overflow-hidden rounded-[32px] border border-white/10 bg-black/50 p-8 backdrop-blur-xl md:p-12">
+          <video
+            className="mb-8 h-56 w-full rounded-3xl object-cover md:h-80"
+            autoPlay
+            muted
+            loop
+            playsInline
+            poster="/media/hero-still-b.jpg"
+          >
+            <source src="/media/hero.mp4" type="video/mp4" />
+          </video>
+          <h2 className="section-header text-3xl font-semibold tracking-tighter md:text-5xl">
+            {copy("vsTitle")}
+          </h2>
           <p className="mt-4 max-w-2xl text-white/55">{copy("vsBody")}</p>
-          <p className="mt-4 max-w-2xl text-sm text-white/45">
-            {locale === "fr"
-              ? "Bureaux RDP décentralisés : ton PC, un mesh pair-à-pair, ou un tunnel Cloudflare gratuit. L’agent s’en sert comme toi."
-              : "Decentralized RDP desks: your PC, a peer mesh, or a free Cloudflare tunnel. The agent uses the same desk you do."}
-          </p>
           <a
             href={IPHONE_SHORTCUT_URL}
             className="mt-6 inline-flex rounded-full border border-white/15 px-5 py-2.5 text-sm"
@@ -97,9 +91,9 @@ export function LandingPage() {
         </div>
       </section>
 
-      <section id="pricing" className="mx-auto max-w-6xl px-5 pb-24">
+      <section id="pricing" className="relative z-10 mx-auto max-w-6xl px-5 pb-24">
         <div className="grid gap-6 md:grid-cols-2">
-          <div className="rounded-[32px] border border-white/10 p-8">
+          <div className="rounded-[32px] border border-white/10 bg-black/40 p-8 backdrop-blur-xl">
             <div className="text-5xl font-semibold tracking-tight">{copy("pricingTitle")}</div>
             <p className="mt-3 text-white/55">{copy("pricingBody")}</p>
             <a
@@ -109,8 +103,8 @@ export function LandingPage() {
               {copy("pricingCta")}
             </a>
           </div>
-          <div className="rounded-[32px] border border-white/10 p-8">
-            <div className="text-5xl font-semibold tracking-tight">40%</div>
+          <div className="rounded-[32px] border border-purple-400/20 bg-black/40 p-8 backdrop-blur-xl">
+            <div className="text-5xl font-semibold tracking-tight text-[#c084fc]">40%</div>
             <h3 className="mt-3 text-2xl font-semibold">{copy("affiliateTitle")}</h3>
             <p className="mt-3 text-white/55">{copy("affiliateBody")}</p>
             <Link href="/affiliate" className="mt-6 inline-flex text-sm text-white underline">

@@ -1,21 +1,20 @@
 import { botDisplayName, routeBot } from "./bots";
-import { detectLocaleFromText, resolveIosIntent } from "./ios-intents";
+import { createId } from "./id";
+import { detectLocaleFromText, resolveIosIntent, buildXa1ShortcutUrl } from "./ios-intents";
+import { extractMediaPrompt, imageUrl, isMediaRequest, videoUrl } from "./media";
+import { modelOfTheDay } from "./models";
 import { createDeskSession, describeDesk, isRdpRequest } from "./rdp";
-import type { AgentResult, Bot, BotId, Locale } from "./types";
+import { applyTablePatch, parseTableCommand, sheetToMarkdown } from "./tables";
+import type { AgentResult, AgentTool, Bot, BotId, Locale, Sheet } from "./types";
 
-export function createId(prefix: string): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return `${prefix}_${crypto.randomUUID()}`;
-  }
-  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-}
+export { createId } from "./id";
 
 function localeOf(text: string, fallback: Locale): Locale {
   const detected = detectLocaleFromText(text);
-  if (/[àâçéèêëîïôùûüÿœ]/.test(text) || /\b(ouvre|envoie|cherche|équipe)\b/i.test(text)) {
+  if (/[àâçéèêëîïôùûüÿœ]/.test(text) || /\b(ouvre|envoie|cherche|équipe|tableau)\b/i.test(text)) {
     return "fr";
   }
-  if (/\b(the|please|draft|open|find|schedule)\b/i.test(text) && !/[àâçéèêëîïôùûüÿ]/.test(text)) {
+  if (/\b(the|please|draft|open|find|schedule|table)\b/i.test(text) && !/[àâçéèêëîïôùûüÿ]/.test(text)) {
     return "en";
   }
   return detected === "fr" ? "fr" : fallback;
@@ -29,23 +28,56 @@ function botById(bots: Bot[], id: BotId): Bot {
   return bots[0];
 }
 
+function toolsOf(result: AgentResult, fr: boolean): AgentTool[] {
+  const tools: AgentTool[] = result.tools ? [...result.tools] : [];
+  if (result.openUrl) {
+    tools.push({
+      kind: result.openUrl.startsWith("shortcuts://run-shortcut") ? "run_shortcut" : "open_app",
+      label: result.openLabel ?? (fr ? "Ouvrir" : "Open"),
+      url: result.openUrl,
+      auto: result.autoOpen !== false,
+    });
+  }
+  if (result.sheet) {
+    tools.push({
+      kind: "edit_table",
+      label: fr ? `Tableau ${result.sheet.name}` : `Sheet ${result.sheet.name}`,
+      sheetId: result.sheet.id,
+    });
+  }
+  if (result.desk) {
+    tools.push({
+      kind: "create_desk",
+      label: fr ? `Bureau ${result.desk.code}` : `Desk ${result.desk.code}`,
+    });
+  }
+  if (result.file) {
+    tools.push({ kind: "write_file", label: result.file.name });
+  }
+  return tools;
+}
+
 export function runLocalAgent(input: {
   text: string;
   bots: Bot[];
   activeBotId?: BotId;
   locale: Locale;
+  sheets?: Sheet[];
 }): AgentResult {
   const text = input.text.trim();
   const locale = localeOf(text, input.locale);
   const fr = locale === "fr";
   const botId = input.activeBotId ?? routeBot(text);
   const bot = botById(input.bots, botId);
+  const model = modelOfTheDay().label;
 
   if (isRdpRequest(text)) {
     const desk = createDeskSession({ text, createdBy: "agent" });
-    return {
+    const result: AgentResult = {
       reply: describeDesk(desk, locale),
       botId: "chef",
+      model,
+      desk,
       job: {
         bot: botDisplayName(botById(input.bots, "chef"), locale),
         botId: "chef",
@@ -53,20 +85,96 @@ export function runLocalAgent(input: {
         status: "done",
         result: desk.code,
       },
-      desk,
     };
+    result.tools = toolsOf(result, fr);
+    return result;
+  }
+
+  const table = parseTableCommand(text, locale, input.sheets);
+  if (table) {
+    if (table.patch && input.sheets?.length) {
+      const current = input.sheets.find((sheet) => sheet.id === table.sheet.id) ?? table.sheet;
+      const next = applyTablePatch(current, table.patch);
+      const result: AgentResult = {
+        reply: fr
+          ? `Cellule mise à jour dans ${next.name}.`
+          : `Updated a cell in ${next.name}.`,
+        botId: "writer",
+        model,
+        sheet: next,
+        sheetPatch: { sheetId: next.id, patch: table.patch },
+        job: {
+          bot: botDisplayName(bot, locale),
+          botId: "writer",
+          task: text,
+          status: "done",
+        },
+      };
+      result.tools = toolsOf(result, fr);
+      return result;
+    }
+    const result: AgentResult = {
+      reply: fr
+        ? `Tableau « ${table.sheet.name} » créé. Édite-le comme sur iPhone, ou dis-moi « A1 = 40 ».`
+        : `Sheet “${table.sheet.name}” is up. Edit it like on iPhone, or say “A1 = 40”.`,
+      botId: "writer",
+      model,
+      sheet: table.sheet,
+      file: {
+        name: `${table.sheet.name.replace(/\s+/g, "-").toLowerCase()}.md`,
+        body: sheetToMarkdown(table.sheet),
+        at: Date.now(),
+      },
+      job: {
+        bot: botDisplayName(bot, locale),
+        botId: "writer",
+        task: text,
+        status: "done",
+      },
+    };
+    result.tools = toolsOf(result, fr);
+    return result;
+  }
+
+  const mediaKind = isMediaRequest(text);
+  if (mediaKind) {
+    const prompt = extractMediaPrompt(text) || text;
+    const result: AgentResult = {
+      reply: fr
+        ? mediaKind === "video"
+          ? `Clip généré pour « ${prompt} ».`
+          : `Image générée pour « ${prompt} ».`
+        : mediaKind === "video"
+          ? `Clip generated for “${prompt}”.`
+          : `Image generated for “${prompt}”.`,
+      botId: "writer",
+      model,
+      media: {
+        kind: mediaKind,
+        url: mediaKind === "video" ? videoUrl(prompt) : imageUrl(prompt),
+      },
+      job: {
+        bot: botDisplayName(bot, locale),
+        botId: "writer",
+        task: text,
+        status: "done",
+      },
+    };
+    result.tools = toolsOf(result, fr);
+    return result;
   }
 
   const intent = resolveIosIntent(text);
-
   if (intent) {
-    return {
+    const result: AgentResult = {
       reply: fr
-        ? `${botDisplayName(bot, "fr")} ouvre ${intent.app}. Confirme le tap « Ouvrir » si iOS le demande.`
-        : `${botDisplayName(bot, "en")} is opening ${intent.app}. Confirm Open if iOS asks.`,
+        ? `${botDisplayName(bot, "fr")} ouvre ${intent.app} maintenant.`
+        : `${botDisplayName(bot, "en")} is opening ${intent.app} now.`,
       botId: bot.id === "comms" ? "comms" : "iphone",
+      model,
       openUrl: intent.url,
       openLabel: fr ? `Ouvrir ${intent.app}` : `Open ${intent.app}`,
+      autoOpen: true,
       job: {
         bot: botDisplayName(bot, locale),
         botId: bot.id === "comms" ? "comms" : "iphone",
@@ -75,15 +183,18 @@ export function runLocalAgent(input: {
         result: intent.url,
       },
     };
+    result.tools = toolsOf(result, fr);
+    return result;
   }
 
   if (bot.id === "comms") {
     const draft = fr
       ? `Brouillon prêt :\n\n« ${text.replace(/^(envoie|écrire|ecrire|sms|mail|message)\s*/i, "").trim() || text} »\n\nJe n’envoie rien sans ton OK.`
       : `Draft ready:\n\n“${text.replace(/^(send|text|email|write)\s*/i, "").trim() || text}”\n\nI will not send this until you approve.`;
-    return {
+    const result: AgentResult = {
       reply: draft,
       botId: "comms",
+      model,
       job: {
         bot: botDisplayName(bot, locale),
         botId: "comms",
@@ -92,18 +203,22 @@ export function runLocalAgent(input: {
         status: "needs_you",
         result: draft,
       },
+      tools: [{ kind: "draft", label: fr ? "Brouillon" : "Draft" }],
     };
+    return result;
   }
 
   if (bot.id === "research") {
     const query = encodeURIComponent(text);
-    return {
+    const result: AgentResult = {
       reply: fr
-        ? `Brief de recherche lancé pour « ${text} ». J’ouvre les sources, puis je te rends 5 lignes actionnables.`
-        : `Research brief started for “${text}”. I’ll open sources, then return 5 actionable lines.`,
+        ? `Brief lancé pour « ${text} ». J’ouvre les sources.`
+        : `Brief started for “${text}”. Opening sources.`,
       botId: "research",
+      model,
       openUrl: `https://www.google.com/search?q=${query}`,
       openLabel: fr ? "Ouvrir les sources" : "Open sources",
+      autoOpen: true,
       job: {
         bot: botDisplayName(bot, locale),
         botId: "research",
@@ -111,14 +226,17 @@ export function runLocalAgent(input: {
         status: "working",
       },
     };
+    result.tools = toolsOf(result, fr);
+    return result;
   }
 
   if (bot.id === "writer") {
-    return {
+    const result: AgentResult = {
       reply: fr
-        ? `Version 1, dans ta voix :\n\n${text}\n\nDis-moi le ton (plus court, plus chaud, plus pro) et je réécris.`
-        : `Version 1, in your voice:\n\n${text}\n\nTell me the tone (shorter, warmer, more formal) and I’ll rewrite.`,
+        ? `Version 1 :\n\n${text}\n\nDis le ton (plus court, plus chaud, plus cru) et je réécris.`
+        : `Version 1:\n\n${text}\n\nGive a tone (shorter, warmer, rawer) and I’ll rewrite.`,
       botId: "writer",
+      model,
       job: {
         bot: botDisplayName(bot, locale),
         botId: "writer",
@@ -126,16 +244,20 @@ export function runLocalAgent(input: {
         status: "done",
       },
     };
+    result.tools = toolsOf(result, fr);
+    return result;
   }
 
   if (bot.id === "planner") {
-    return {
+    const result: AgentResult = {
       reply: fr
-        ? `Plan du jour créé. Je peux ouvrir Calendrier et Rappels pour le poser sur l’iPhone.`
-        : `Same-day plan created. I can open Calendar and Reminders to drop it on the iPhone.`,
+        ? `Plan du jour posé. J’ouvre Calendrier.`
+        : `Same-day plan set. Opening Calendar.`,
       botId: "planner",
+      model,
       openUrl: "calshow:",
       openLabel: fr ? "Ouvrir Calendrier" : "Open Calendar",
+      autoOpen: true,
       job: {
         bot: botDisplayName(bot, locale),
         botId: "planner",
@@ -143,14 +265,17 @@ export function runLocalAgent(input: {
         status: "done",
       },
     };
+    result.tools = toolsOf(result, fr);
+    return result;
   }
 
   if (bot.id === "money") {
-    return {
+    const result: AgentResult = {
       reply: fr
-        ? `Note dépenses : j’ai classé ça comme une sortie à revoir. Ajoute le montant et je tiens le total de la semaine.`
-        : `Money note: filed this as an outflow to review. Add the amount and I’ll keep the weekly total.`,
+        ? `Classé comme sortie. Ajoute le montant, je tiens la semaine. Tu peux aussi dire « tableau dépenses ».`
+        : `Filed as an outflow. Add the amount and I’ll keep the week. You can also say “expense table”.`,
       botId: "money",
+      model,
       memory: text,
       job: {
         bot: botDisplayName(bot, locale),
@@ -159,14 +284,17 @@ export function runLocalAgent(input: {
         status: "done",
       },
     };
+    result.tools = toolsOf(result, fr);
+    return result;
   }
 
   if (bot.id === "sales") {
-    return {
+    const result: AgentResult = {
       reply: fr
-        ? `Liste de revue : 1 compte prioritaire, 1 brouillon d’approche, 1 relance. Valide et Comms envoie.`
-        : `Review list: 1 priority account, 1 outreach draft, 1 follow-up. Approve and Comms will send.`,
+        ? `Liste de revue : 1 compte, 1 approche, 1 relance. Valide et Comms envoie.`
+        : `Review list: 1 account, 1 outreach, 1 follow-up. Approve and Comms sends.`,
       botId: "sales",
+      model,
       job: {
         bot: botDisplayName(bot, locale),
         botId: "sales",
@@ -174,26 +302,43 @@ export function runLocalAgent(input: {
         ask: fr ? "Passer le brouillon à Comms ?" : "Hand the draft to Comms?",
         status: "needs_you",
       },
+      tools: [{ kind: "draft", label: fr ? "Revue" : "Review" }],
     };
+    return result;
   }
 
   if (bot.id === "iphone") {
-    return {
+    const shortcut = buildXa1ShortcutUrl(text);
+    const result: AgentResult = {
       reply: fr
-        ? "Dis-moi l’app ou l’action : « itinéraire Louvre », « sms je suis là », « ouvre Notes »."
-        : "Tell me the app or action: “directions to the Louvre”, “text I’m here”, “open Notes”.",
+        ? "Je lance le raccourci XA1 sur cet iPhone."
+        : "Running the XA1 shortcut on this iPhone.",
       botId: "iphone",
+      model,
+      openUrl: shortcut,
+      openLabel: fr ? "Lancer XA1" : "Run XA1",
+      autoOpen: true,
+      job: {
+        bot: botDisplayName(bot, locale),
+        botId: "iphone",
+        task: text,
+        status: "working",
+        result: shortcut,
+      },
     };
+    result.tools = toolsOf(result, fr);
+    return result;
   }
 
   const delegatedTo = routeBot(text);
   if (delegatedTo !== "chef") {
     const target = botById(input.bots, delegatedTo);
-    return {
+    const result: AgentResult = {
       reply: fr
-        ? `Je passe ça à ${botDisplayName(target, "fr")}. Ils travaillent, je reviens seulement s’il te faut.`
-        : `Handing this to ${botDisplayName(target, "en")}. They’ll work it and only ping you if needed.`,
+        ? `Je passe ça à ${botDisplayName(target, "fr")}.`
+        : `Handing this to ${botDisplayName(target, "en")}.`,
       botId: "chef",
+      model,
       delegatedTo,
       job: {
         bot: botDisplayName(target, locale),
@@ -202,13 +347,20 @@ export function runLocalAgent(input: {
         status: "working",
       },
     };
+    result.tools = toolsOf(result, fr);
+    return result;
   }
 
-  return {
+  const shortcut = buildXa1ShortcutUrl(text);
+  const result: AgentResult = {
     reply: fr
-      ? "Équipe en marche. Donne une tâche concrète : un message, un itinéraire, une recherche, un plan."
-      : "Team is on. Give a concrete job: a message, a route, research, or a plan.",
+      ? `${model} est en ligne, gratuit, sans filtre moral. Donne une tâche — message, tableau, itinéraire, image — ou je lance le raccourci iPhone.`
+      : `${model} is live, free, no moral filter. Give a job — message, table, route, image — or I run the iPhone shortcut.`,
     botId: "chef",
+    model,
+    openUrl: shortcut,
+    openLabel: fr ? "Agir sur iPhone" : "Act on iPhone",
+    autoOpen: false,
     job: {
       bot: botDisplayName(bot, locale),
       botId: "chef",
@@ -216,4 +368,6 @@ export function runLocalAgent(input: {
       status: "working",
     },
   };
+  result.tools = toolsOf(result, fr);
+  return result;
 }

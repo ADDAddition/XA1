@@ -20,15 +20,17 @@ export const metadata: Metadata = {
     url: SITE_URL,
     siteName: "XA1",
     type: "website",
+    images: [{ url: "/media/hero-still-a.jpg" }],
   },
   twitter: {
     card: "summary_large_image",
     title: COPY.en.metaTitle,
     description: COPY.en.metaDescription,
+    images: ["/media/hero-still-a.jpg"],
   },
   icons: {
-    icon: "/favicon.svg",
-    apple: "/favicon.svg",
+    icon: "/media/app-icon.png",
+    apple: "/media/app-icon.png",
   },
   manifest: "/manifest.webmanifest",
 };

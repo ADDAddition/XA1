@@ -32,6 +32,13 @@ describe("resolveIosIntent", () => {
   it("returns null for a generic chat prompt", () => {
     expect(resolveIosIntent("what is the capital of France")).toBeNull();
   });
+
+  it("runs the XA1 shortcut", () => {
+    const intent = resolveIosIntent("lance le raccourci XA1 baisse la luminosité");
+    expect(intent?.app).toBe("Shortcuts");
+    expect(intent?.url).toContain("shortcuts://run-shortcut");
+    expect(intent?.url).toContain("XA1");
+  });
 });
 
 describe("detectLocaleFromText", () => {
@@ -84,6 +91,16 @@ describe("runLocalAgent", () => {
     });
     expect(result.job?.status).toBe("needs_you");
     expect(result.botId).toBe("comms");
+  });
+
+  it("creates a sheet from chat", () => {
+    const result = runLocalAgent({
+      text: "crée un tableau ventes",
+      bots,
+      locale: "fr",
+    });
+    expect(result.sheet?.cols[0]).toBe("Compte");
+    expect(result.tools?.some((tool) => tool.kind === "edit_table")).toBe(true);
   });
 
   it("lets chef delegate research", () => {

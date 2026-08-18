@@ -1,10 +1,34 @@
 export type Locale = "en" | "fr";
 
-export type WorkspaceTab = "chat" | "team" | "iphone" | "desk";
+export type WorkspaceTab = "chat" | "team" | "files" | "iphone" | "desk";
 
 export type JobStatus = "queued" | "working" | "needs_you" | "done" | "rejected";
 
 export type MessageRole = "user" | "bot" | "system";
+
+export type AgentToolKind =
+  | "open_app"
+  | "run_shortcut"
+  | "edit_table"
+  | "write_file"
+  | "search"
+  | "create_desk"
+  | "draft";
+
+export type AgentTool = {
+  kind: AgentToolKind;
+  label: string;
+  url?: string;
+  sheetId?: string;
+  auto?: boolean;
+};
+
+export type MediaKind = "image" | "video";
+
+export type MessageMedia = {
+  kind: MediaKind;
+  url: string;
+};
 
 export type Message = {
   id: string;
@@ -13,6 +37,10 @@ export type Message = {
   at: number;
   openUrl?: string;
   openLabel?: string;
+  model?: string;
+  tools?: AgentTool[];
+  media?: MessageMedia;
+  sheetId?: string;
 };
 
 export type BotId =
@@ -75,6 +103,25 @@ export type DeskSession = {
   createdAt: number;
 };
 
+export type Sheet = {
+  id: string;
+  name: string;
+  cols: string[];
+  rows: string[][];
+  updatedAt: number;
+};
+
+export type TableAction = "create" | "set" | "addRow" | "addCol" | "rename";
+
+export type TablePatch = {
+  action: TableAction;
+  name?: string;
+  row?: number;
+  col?: number;
+  value?: string;
+  values?: string[];
+};
+
 export type WorkspaceState = {
   bots: Bot[];
   jobs: Job[];
@@ -82,6 +129,7 @@ export type WorkspaceState = {
   memory: MemoryNote[];
   chat: Message[];
   desks: DeskSession[];
+  sheets: Sheet[];
   alwaysOn: boolean;
   locale: Locale;
 };
@@ -102,6 +150,13 @@ export type AgentResult = {
   delegatedTo?: BotId;
   memory?: string;
   desk?: DeskSession;
+  sheet?: Sheet;
+  sheetPatch?: { sheetId: string; patch: TablePatch };
+  file?: DeskFile;
+  tools?: AgentTool[];
+  media?: MessageMedia;
+  model?: string;
+  autoOpen?: boolean;
 };
 
 export function assertNever(value: never, label: string): never {

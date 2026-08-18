@@ -1,4 +1,4 @@
-import { createId } from "./agent";
+import { createId } from "./id";
 import type { DeskKind, DeskSession, Locale } from "./types";
 
 export const DEFAULT_RDP_PORT = 3389;

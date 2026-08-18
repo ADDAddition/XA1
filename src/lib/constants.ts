@@ -9,10 +9,11 @@ export const STRIPE_CHECKOUT_URL =
   "https://buy.stripe.com/eVq9AM0Tu0j27DfaNe5Vu0k";
 export const IPHONE_SHORTCUT_URL =
   "https://www.icloud.com/shortcuts/b04282251c4e49aabc929c5861536b0b";
+export const IPHONE_SHORTCUT_NAME = "XA1";
 export const XA1_AGENT_API = "https://api.xa1.ai/agent";
 export const STORAGE_KEYS = {
   locale: "xa1_lang",
-  state: "xa1-ios-state-v5",
+  state: "xa1-ios-state-v6",
   affiliate: "xa1-affiliate-code",
   contact: "xa1-contact-drafts",
 } as const;

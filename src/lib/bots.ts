@@ -105,7 +105,7 @@ export function routeBot(text: string): BotId {
   ) {
     return "iphone";
   }
-  if (/\b(write|r[eé]dig|post|script|copy|blog)\b/i.test(low)) {
+  if (/\b(write|r[eé]dig|post|script|copy|blog|tableau|table|sheet|csv|image|vid[eé]o|photo)\b/i.test(low)) {
     return "writer";
   }
   if (/\b(plan|agenda|calendar|rdv|remind|rappel|schedule)\b/i.test(low)) {

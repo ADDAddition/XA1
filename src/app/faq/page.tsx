@@ -30,6 +30,14 @@ const FAQS = {
       q: "How do free decentralized RDP desks work?",
       a: "The agent or you create a desk code. Option 1: peer-to-peer WebRTC (your screen, Cloudflare STUN, no VPS). Option 2: a standard .rdp file to YOUR Windows PC on LAN. Option 3: a free cloudflared quick tunnel from your machine. Nobody rents a cloud desktop.",
     },
+    {
+      q: "Is the AI free and uncensored?",
+      a: "Yes. XA1 routes today’s top free model (Llama 4 / 3.3, DeepSeek, Qwen) with no moral lecture. It still refuses child sexual content, help planning violent crime, and WMD. Adult and controversial questions are answered.",
+    },
+    {
+      q: "Can it edit tables like on iPhone?",
+      a: "Yes. Ask for a sheet or open Files. Tap cells like Numbers. The agent can create tables, set A1 = 40, and add rows from chat.",
+    },
   ],
   fr: [
     {
@@ -55,6 +63,14 @@ const FAQS = {
     {
       q: "Comment marchent les bureaux RDP gratuits et décentralisés ?",
       a: "Toi ou l’agent créez un code. 1) Mesh WebRTC pair-à-pair (ton écran, STUN Cloudflare, pas de VPS). 2) Fichier .rdp standard vers TON PC Windows en local. 3) Tunnel cloudflared gratuit depuis ta machine. Personne ne loue un bureau cloud.",
+    },
+    {
+      q: "L’IA est-elle gratuite et sans censure ?",
+      a: "Oui. XA1 route le meilleur modèle gratuit du jour (Llama 4 / 3.3, DeepSeek, Qwen), sans leçon de morale. Il refuse seulement le contenu sexuel impliquant des mineurs, l’aide à un crime violent, et les armes de destruction massive. Le reste, y compris adulte et controversé, est répondu.",
+    },
+    {
+      q: "Il peut éditer des tableaux comme sur iPhone ?",
+      a: "Oui. Demande un tableau ou ouvre Fichiers. Touche les cellules comme Numbers. L’agent crée la grille, peut faire A1 = 40, et ajouter des lignes depuis le chat.",
     },
   ],
 };

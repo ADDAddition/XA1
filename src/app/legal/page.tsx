@@ -50,7 +50,15 @@ export default function LegalPage() {
               : "History, memory and keys stay in the browser. Local executions run on your hardware."}
           </p>
           <h3 className="text-xl font-semibold text-white">
-            {fr ? "4. Responsabilité" : "4. Liability"}
+            {fr ? "4. Agent sans censure" : "4. Uncensored agent"}
+          </h3>
+          <p>
+            {fr
+              ? "XA1 répond aux questions adultes et controversées. Il refuse le contenu sexuel impliquant des mineurs, l’aide à planifier un crime violent, et les armes de destruction massive."
+              : "XA1 answers adult and controversial questions. It refuses child sexual content, help planning violent crime, and weapons of mass destruction."}
+          </p>
+          <h3 className="text-xl font-semibold text-white">
+            {fr ? "5. Responsabilité" : "5. Liability"}
           </h3>
           <p>
             {fr
