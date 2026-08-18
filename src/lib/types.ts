@@ -60,12 +60,28 @@ export type DeskFile = {
   at: number;
 };
 
+export type DeskKind = "mesh" | "rdp" | "tunnel";
+
+export type DeskSession = {
+  id: string;
+  code: string;
+  kind: DeskKind;
+  address: string;
+  port: number;
+  username: string;
+  rdp: string;
+  tunnelCommand: string;
+  createdBy: "user" | "agent";
+  createdAt: number;
+};
+
 export type WorkspaceState = {
   bots: Bot[];
   jobs: Job[];
   files: DeskFile[];
   memory: MemoryNote[];
   chat: Message[];
+  desks: DeskSession[];
   alwaysOn: boolean;
   locale: Locale;
 };
@@ -85,6 +101,7 @@ export type AgentResult = {
   job?: Omit<Job, "id" | "at">;
   delegatedTo?: BotId;
   memory?: string;
+  desk?: DeskSession;
 };
 
 export function assertNever(value: never, label: string): never {

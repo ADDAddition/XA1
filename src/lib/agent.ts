@@ -1,5 +1,6 @@
 import { botDisplayName, routeBot } from "./bots";
 import { detectLocaleFromText, resolveIosIntent } from "./ios-intents";
+import { createDeskSession, describeDesk, isRdpRequest } from "./rdp";
 import type { AgentResult, Bot, BotId, Locale } from "./types";
 
 export function createId(prefix: string): string {
@@ -39,6 +40,23 @@ export function runLocalAgent(input: {
   const fr = locale === "fr";
   const botId = input.activeBotId ?? routeBot(text);
   const bot = botById(input.bots, botId);
+
+  if (isRdpRequest(text)) {
+    const desk = createDeskSession({ text, createdBy: "agent" });
+    return {
+      reply: describeDesk(desk, locale),
+      botId: "chef",
+      job: {
+        bot: botDisplayName(botById(input.bots, "chef"), locale),
+        botId: "chef",
+        task: text,
+        status: "done",
+        result: desk.code,
+      },
+      desk,
+    };
+  }
+
   const intent = resolveIosIntent(text);
 
   if (intent) {

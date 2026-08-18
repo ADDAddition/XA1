@@ -13,7 +13,7 @@ import {
 import { runLocalAgent, createId } from "./agent";
 import { botDisplayName, createDefaultBots } from "./bots";
 import { STORAGE_KEYS } from "./constants";
-import type { BotId, Job, JobStatus, Locale, Message, WorkspaceState } from "./types";
+import type { BotId, DeskSession, Job, JobStatus, Locale, Message, WorkspaceState } from "./types";
 import { assertNever } from "./types";
 
 const WorkspaceContext = createContext<WorkspaceApi | null>(null);
@@ -23,6 +23,7 @@ export type WorkspaceApi = {
   locale: Locale;
   setLocale: (locale: Locale) => void;
   send: (text: string, botId?: BotId) => Promise<void>;
+  addDesk: (desk: DeskSession) => void;
   setJobStatus: (id: string, status: JobStatus) => void;
   toggleAlwaysOn: () => void;
   reset: () => void;
@@ -35,6 +36,7 @@ function emptyState(locale: Locale): WorkspaceState {
     files: [],
     memory: [],
     chat: [],
+    desks: [],
     alwaysOn: true,
     locale,
   };
@@ -142,11 +144,20 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           }
         : null;
 
+      const rdpFile = local.desk
+        ? {
+            name: `xa1-${local.desk.code}.rdp`,
+            body: local.desk.rdp,
+            at: Date.now(),
+          }
+        : null;
+
       return {
         ...current,
         chat: [...current.chat, botMessage],
         jobs: job ? [job, ...current.jobs].slice(0, 40) : current.jobs,
-        files: file ? [file, ...current.files].slice(0, 30) : current.files,
+        desks: local.desk ? [local.desk, ...current.desks].slice(0, 20) : current.desks,
+        files: [...(rdpFile ? [rdpFile] : []), ...(file ? [file] : []), ...current.files].slice(0, 30),
         memory: local.memory
           ? [{ id: createId("mem"), text: local.memory, at: Date.now() }, ...current.memory].slice(
               0,
@@ -206,6 +217,17 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const addDesk = useCallback((desk: DeskSession) => {
+    setState((current) => ({
+      ...current,
+      desks: [desk, ...current.desks.filter((item) => item.id !== desk.id)].slice(0, 20),
+      files: [
+        { name: `xa1-${desk.code}.rdp`, body: desk.rdp, at: Date.now() },
+        ...current.files,
+      ].slice(0, 30),
+    }));
+  }, []);
+
   const toggleAlwaysOn = useCallback(() => {
     setState((current) => ({ ...current, alwaysOn: !current.alwaysOn }));
   }, []);
@@ -220,11 +242,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       locale,
       setLocale,
       send,
+      addDesk,
       setJobStatus,
       toggleAlwaysOn,
       reset,
     }),
-    [state, locale, setLocale, send, setJobStatus, toggleAlwaysOn, reset],
+    [state, locale, setLocale, send, addDesk, setJobStatus, toggleAlwaysOn, reset],
   );
 
   return createElement(WorkspaceContext.Provider, { value: api }, children);

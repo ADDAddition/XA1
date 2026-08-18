@@ -9,6 +9,7 @@ import { useWorkspace } from "@/lib/store";
 import type { BotId, WorkspaceTab } from "@/lib/types";
 import { assertNever } from "@/lib/types";
 import { Composer } from "./composer";
+import { DeskRdp } from "./desk-rdp";
 import { MessageList } from "./message-list";
 
 function TabButton({
@@ -184,6 +185,7 @@ export function WorkspaceApp() {
         {tab === "desk" ? (
           <div className="mx-auto max-w-lg space-y-4 px-4 pb-8">
             <p className="text-sm text-white/45">{copy("deskSub")}</p>
+            <DeskRdp />
             <div className="flex items-center justify-between rounded-3xl bg-[#1c1c1e] px-4 py-3">
               <span>{copy("alwaysOn")}</span>
               <button

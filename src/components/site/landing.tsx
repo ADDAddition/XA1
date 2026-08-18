@@ -87,6 +87,11 @@ export function LandingPage() {
         <div className="rounded-[32px] border border-white/10 bg-gradient-to-b from-[#161618] to-[#0a0a0a] p-8 md:p-12">
           <h2 className="text-3xl font-semibold tracking-tight md:text-5xl">{copy("vsTitle")}</h2>
           <p className="mt-4 max-w-2xl text-white/55">{copy("vsBody")}</p>
+          <p className="mt-4 max-w-2xl text-sm text-white/45">
+            {locale === "fr"
+              ? "Bureaux RDP décentralisés : ton PC, un mesh pair-à-pair, ou un tunnel Cloudflare gratuit. L’agent s’en sert comme toi."
+              : "Decentralized RDP desks: your PC, a peer mesh, or a free Cloudflare tunnel. The agent uses the same desk you do."}
+          </p>
           <a
             href={IPHONE_SHORTCUT_URL}
             className="mt-6 inline-flex rounded-full border border-white/15 px-5 py-2.5 text-sm"
