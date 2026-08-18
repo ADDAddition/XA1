@@ -203,6 +203,25 @@ export function resolveIosIntent(raw: string): IosIntent | null {
   return null;
 }
 
+export function resolveIosIntents(raw: string): IosIntent[] {
+  const text = String(raw || "").trim();
+  if (!text) return [];
+  const parts = text
+    .split(/\s*(?:,|;|puis|then|et ensuite|and then)\s*/i)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const found: IosIntent[] = [];
+  for (const part of parts) {
+    const intent = resolveIosIntent(part);
+    if (intent) found.push(intent);
+  }
+  if (found.length === 0) {
+    const one = resolveIosIntent(text);
+    if (one) found.push(one);
+  }
+  return found;
+}
+
 export function detectLocaleFromText(text: string): "en" | "fr" {
   if (
     /[àâçéèêëîïôùûüÿœ]|\b(le|la|les|un|une|des|je|tu|nous|vous|ouvre|envoie|cherche|rappelle|itinéraire)\b/i.test(

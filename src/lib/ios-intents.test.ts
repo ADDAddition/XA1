@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectLocaleFromText, resolveIosIntent } from "./ios-intents";
+import { detectLocaleFromText, resolveIosIntent, resolveIosIntents } from "./ios-intents";
 import { routeBot } from "./bots";
 import { runLocalAgent } from "./agent";
 import { createDefaultBots } from "./bots";
@@ -31,6 +31,11 @@ describe("resolveIosIntent", () => {
 
   it("returns null for a generic chat prompt", () => {
     expect(resolveIosIntent("what is the capital of France")).toBeNull();
+  });
+
+  it("chains Maps then SMS", () => {
+    const intents = resolveIosIntents("itinéraire Louvre, sms je suis en route");
+    expect(intents.map((item) => item.app)).toEqual(["Maps", "Messages"]);
   });
 
   it("runs the XA1 shortcut", () => {

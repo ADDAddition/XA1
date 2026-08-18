@@ -1,6 +1,6 @@
 import { botDisplayName, routeBot } from "./bots";
 import { createId } from "./id";
-import { detectLocaleFromText, resolveIosIntent, buildXa1ShortcutUrl } from "./ios-intents";
+import { detectLocaleFromText, resolveIosIntents, buildXa1ShortcutUrl } from "./ios-intents";
 import { extractMediaPrompt, imageUrl, isMediaRequest, videoUrl } from "./media";
 import { modelOfTheDay } from "./models";
 import { createDeskSession, describeDesk, isRdpRequest } from "./rdp";
@@ -53,6 +53,9 @@ function toolsOf(result: AgentResult, fr: boolean): AgentTool[] {
   }
   if (result.file) {
     tools.push({ kind: "write_file", label: result.file.name });
+  }
+  if (result.queued?.length) {
+    tools.push(...result.queued);
   }
   return tools;
 }
@@ -164,23 +167,35 @@ export function runLocalAgent(input: {
     return result;
   }
 
-  const intent = resolveIosIntent(text);
-  if (intent) {
+  const intents = resolveIosIntents(text);
+  if (intents.length > 0) {
+    const first = intents[0];
+    const rest = intents.slice(1);
     const result: AgentResult = {
-      reply: fr
-        ? `${botDisplayName(bot, "fr")} ouvre ${intent.app} maintenant.`
-        : `${botDisplayName(bot, "en")} is opening ${intent.app} now.`,
+      reply:
+        rest.length > 0
+          ? fr
+            ? `J’ouvre ${first.app}. iOS n’ouvre qu’une app à la fois — puis ${rest.map((item) => item.app).join(", ")}.`
+            : `Opening ${first.app}. iOS opens one app at a time — then ${rest.map((item) => item.app).join(", ")}.`
+          : fr
+            ? `${botDisplayName(bot, "fr")} ouvre ${first.app} maintenant.`
+            : `${botDisplayName(bot, "en")} is opening ${first.app} now.`,
       botId: bot.id === "comms" ? "comms" : "iphone",
       model,
-      openUrl: intent.url,
-      openLabel: fr ? `Ouvrir ${intent.app}` : `Open ${intent.app}`,
+      openUrl: first.url,
+      openLabel: fr ? `Ouvrir ${first.app}` : `Open ${first.app}`,
       autoOpen: true,
+      queued: rest.map((item) => ({
+        kind: "open_app" as const,
+        label: fr ? `Puis ${item.app}` : `Then ${item.app}`,
+        url: item.url,
+      })),
       job: {
         bot: botDisplayName(bot, locale),
         botId: bot.id === "comms" ? "comms" : "iphone",
         task: text,
         status: "done",
-        result: intent.url,
+        result: first.url,
       },
     };
     result.tools = toolsOf(result, fr);

@@ -1,6 +1,6 @@
 export type Locale = "en" | "fr";
 
-export type WorkspaceTab = "chat" | "team" | "files" | "iphone" | "desk";
+export type WorkspaceTab = "chat" | "team" | "phone";
 
 export type JobStatus = "queued" | "working" | "needs_you" | "done" | "rejected";
 
@@ -41,6 +41,7 @@ export type Message = {
   tools?: AgentTool[];
   media?: MessageMedia;
   sheetId?: string;
+  queued?: AgentTool[];
 };
 
 export type BotId =
@@ -134,6 +135,12 @@ export type WorkspaceState = {
   locale: Locale;
 };
 
+export type OllamaConfig = {
+  url: string;
+  model: string;
+  armed: boolean;
+};
+
 export type IosIntent = {
   text: string;
   textFr: string;
@@ -157,6 +164,7 @@ export type AgentResult = {
   media?: MessageMedia;
   model?: string;
   autoOpen?: boolean;
+  queued?: AgentTool[];
 };
 
 export function assertNever(value: never, label: string): never {

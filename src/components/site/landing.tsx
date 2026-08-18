@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { IPHONE_SHORTCUT_URL, STRIPE_CHECKOUT_URL } from "@/lib/constants";
-import { modelOfTheDay } from "@/lib/models";
 import { t } from "@/lib/i18n";
 import { AffiliateDock } from "./affiliate-dock";
 import { AuroraCanvas } from "./aurora-canvas";
@@ -19,7 +18,6 @@ const FEATURES = [
 export function LandingPage() {
   const { locale } = useLocale();
   const copy = (key: Parameters<typeof t>[1]) => t(locale, key);
-  const model = modelOfTheDay();
 
   return (
     <main className="relative">
@@ -29,7 +27,7 @@ export function LandingPage() {
         <div className="space-y-6">
           <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-white/70">
             <span className="h-2 w-2 animate-pulse rounded-full bg-[#30d158]" />
-            {copy("heroKicker")} · {model.label}
+            {copy("heroKicker")}
           </div>
           <h1 className="section-header text-5xl font-semibold tracking-tighter text-white md:text-7xl">
             {copy("heroTitle")}

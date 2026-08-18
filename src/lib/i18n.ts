@@ -11,7 +11,7 @@ export const COPY = {
     navLegal: "Legal",
     navContact: "Contact",
     navLaunch: "Open on iPhone",
-    heroKicker: "Free · uncensored · iPhone agent",
+    heroKicker: "Chat · Team · Smartphone",
     heroTitle: "The first AI that actually lives with you.",
     heroSub:
       "Not a visitor. XA1 is Cursor for iPhone — a free uncensored agent that opens apps, edits tables, and acts on your phone.",
@@ -45,8 +45,15 @@ export const COPY = {
       "XA1 is an independent product. Not affiliated with xAI, Tesla, SpaceX, or Apple.",
     tabChat: "Chat",
     tabTeam: "Team",
+    tabPhone: "Smartphone",
     tabIphone: "iPhone",
     tabDesk: "Desk",
+    speakOrType: "Speak or type…",
+    phoneHonest:
+      "You launch the app. A page cannot drive the phone in silence. iOS opens one app at a time.",
+    ollamaHelp:
+      "Ollama runs on your Mac, same Wi‑Fi. Activate once. No key. If it’s down, Core answers.",
+    activateOnce: "Activate once",
     tabFiles: "Files",
     filesTitle: "Files",
     filesSub: "Sheets like on iPhone. The agent edits them with you.",
@@ -98,7 +105,7 @@ export const COPY = {
     navLegal: "Légal",
     navContact: "Contact",
     navLaunch: "Ouvrir sur iPhone",
-    heroKicker: "Gratuit · sans censure · agent iPhone",
+    heroKicker: "Chat · Équipe · Smartphone",
     heroTitle: "Le premier agent IA. Dans ta vie, pour de vrai.",
     heroSub:
       "Pas un visiteur. XA1 c’est Cursor pour iPhone — un agent gratuit, sans filtre, qui ouvre les apps, édite tes tableaux, et agit sur le téléphone.",
@@ -132,8 +139,15 @@ export const COPY = {
       "XA1 est un produit indépendant. Aucune affiliation avec xAI, Tesla, SpaceX ou Apple.",
     tabChat: "Chat",
     tabTeam: "Équipe",
+    tabPhone: "Smartphone",
     tabIphone: "iPhone",
     tabDesk: "Bureau",
+    speakOrType: "Parle ou tape…",
+    phoneHonest:
+      "Tu lances l’app. Une page ne pilote pas le téléphone en silence. iOS n’ouvre qu’une app à la fois.",
+    ollamaHelp:
+      "Ollama tourne sur ton Mac, même Wi‑Fi. Active une fois. Pas de clé. S’il est down, Core répond.",
+    activateOnce: "Activer une fois",
     tabFiles: "Fichiers",
     filesTitle: "Fichiers",
     filesSub: "Des tableaux comme sur iPhone. L’agent les édite avec toi.",

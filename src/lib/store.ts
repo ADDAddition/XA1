@@ -13,14 +13,18 @@ import {
 import { runLocalAgent, createId } from "./agent";
 import { botDisplayName, createDefaultBots } from "./bots";
 import { STORAGE_KEYS } from "./constants";
+import { extractMemory, mergeMemory } from "./memory";
+import { askOllama, readOllama, shouldAskOllama, writeOllama } from "./ollama";
 import { applyTablePatch } from "./tables";
 import type {
+  AgentResult,
   BotId,
   DeskSession,
   Job,
   JobStatus,
   Locale,
   Message,
+  OllamaConfig,
   Sheet,
   TablePatch,
   WorkspaceState,
@@ -32,13 +36,16 @@ const WorkspaceContext = createContext<WorkspaceApi | null>(null);
 export type WorkspaceApi = {
   state: WorkspaceState;
   locale: Locale;
+  ollama: OllamaConfig;
   setLocale: (locale: Locale) => void;
-  send: (text: string, botId?: BotId) => Promise<void>;
+  send: (text: string, botId?: BotId, media?: Message["media"]) => Promise<void>;
   addDesk: (desk: DeskSession) => void;
   upsertSheet: (sheet: Sheet) => void;
   patchSheet: (id: string, patch: TablePatch) => void;
   setJobStatus: (id: string, status: JobStatus) => void;
   toggleAlwaysOn: () => void;
+  setOllama: (config: OllamaConfig) => void;
+  addFile: (file: { name: string; body: string }) => void;
   reset: () => void;
 };
 
@@ -82,15 +89,102 @@ function loadState(locale: Locale): WorkspaceState {
   }
 }
 
+function applyLocal(
+  current: WorkspaceState,
+  userMessage: Message,
+  local: AgentResult,
+  botId?: BotId,
+): WorkspaceState {
+  const replyText = local.reply;
+  const created = local.sheet;
+  const nextSheet = created
+    ? current.sheets.some((sheet) => sheet.id === created.id)
+      ? current.sheets.map((sheet) => (sheet.id === created.id ? created : sheet))
+      : [created, ...current.sheets]
+    : current.sheets;
+  const botMessage: Message = {
+    id: createId("m"),
+    role: "bot",
+    text: replyText,
+    at: Date.now(),
+    openUrl: local.openUrl,
+    openLabel: local.openLabel,
+    model: local.model,
+    tools: local.tools,
+    media: local.media,
+    sheetId: local.sheet?.id,
+    queued: local.queued,
+  };
+  const job: Job | null = local.job ? { ...local.job, id: createId("j"), at: Date.now() } : null;
+  const file = job
+    ? {
+        name: `${local.botId}-${Date.now()}.txt`,
+        body: `${userMessage.text}\n\n${replyText}`,
+        at: Date.now(),
+      }
+    : null;
+  const rdpFile = local.desk
+    ? { name: `xa1-${local.desk.code}.rdp`, body: local.desk.rdp, at: Date.now() }
+    : null;
+  const remembered = mergeMemory(current.memory, local.memory || extractMemory(userMessage.text));
+
+  return {
+    ...current,
+    chat: [...current.chat, botMessage],
+    jobs: job ? [job, ...current.jobs].slice(0, 40) : current.jobs,
+    desks: local.desk ? [local.desk, ...current.desks].slice(0, 20) : current.desks,
+    files: [
+      ...(rdpFile ? [rdpFile] : []),
+      ...(file ? [file] : []),
+      ...(local.file ? [local.file] : []),
+      ...current.files,
+    ].slice(0, 30),
+    sheets: nextSheet.slice(0, 20),
+    memory: remembered,
+    bots: current.bots.map((bot) => {
+      if (bot.id === local.botId || bot.id === (botId ?? local.botId)) {
+        return {
+          ...bot,
+          log: [...bot.log, userMessage, botMessage],
+          last: replyText.slice(0, 140),
+          lastAt: Date.now(),
+        };
+      }
+      if (local.delegatedTo && bot.id === local.delegatedTo) {
+        return {
+          ...bot,
+          last: userMessage.text,
+          lastAt: Date.now(),
+          log: [
+            ...bot.log,
+            {
+              id: createId("m"),
+              role: "system",
+              text:
+                current.locale === "fr"
+                  ? `Job reçu de ${botDisplayName(current.bots[0], "fr")}`
+                  : `Job received from ${botDisplayName(current.bots[0], "en")}`,
+              at: Date.now(),
+            },
+          ],
+        };
+      }
+      return bot;
+    }),
+  };
+}
+
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>("en");
   const [state, setState] = useState<WorkspaceState>(() => emptyState("en"));
+  const [ollama, setOllamaState] = useState<OllamaConfig>(readOllama);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const nextLocale = readLocale();
     setLocaleState(nextLocale);
     setState(loadState(nextLocale));
+    setOllamaState(readOllama());
     setReady(true);
   }, []);
 
@@ -105,146 +199,70 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setState((current) => ({ ...current, locale: next }));
   }, []);
 
-  const send = useCallback(async (text: string, botId?: BotId) => {
-    const trimmed = text.trim();
-    if (!trimmed) return;
+  const setOllama = useCallback((config: OllamaConfig) => {
+    setOllamaState(config);
+    writeOllama(config);
+  }, []);
 
-    const userMessage: Message = {
-      id: createId("m"),
-      role: "user",
-      text: trimmed,
-      at: Date.now(),
-    };
+  const send = useCallback(
+    async (text: string, botId?: BotId, media?: Message["media"]) => {
+      const trimmed = text.trim();
+      if (!trimmed && !media) return;
 
-    setState((current) => ({
-      ...current,
-      chat: [...current.chat, userMessage],
-    }));
-
-    let remote: {
-      reply?: string;
-      open?: string;
-      model?: string;
-      media?: Message["media"];
-    } | null = null;
-    try {
-      const response = await fetch("/api/agent", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ prompt: trimmed, botId, locale }),
-      });
-      if (response.ok) {
-        remote = (await response.json()) as {
-          reply?: string;
-          open?: string;
-          model?: string;
-          media?: Message["media"];
-        };
-      }
-    } catch {
-      remote = null;
-    }
-
-    let opened: string | undefined;
-    setState((current) => {
-      const local = runLocalAgent({
-        text: trimmed,
-        bots: current.bots,
-        activeBotId: botId,
-        locale: current.locale,
-        sheets: current.sheets,
-      });
-      const replyText = remote?.reply?.trim() || local.reply;
-      const openUrl = remote?.open || local.openUrl;
-      opened = local.autoOpen ? openUrl : undefined;
-      const created = local.sheet;
-      const nextSheet = created
-        ? current.sheets.some((sheet) => sheet.id === created.id)
-          ? current.sheets.map((sheet) => (sheet.id === created.id ? created : sheet))
-          : [created, ...current.sheets]
-        : current.sheets;
-      const botMessage: Message = {
+      const userMessage: Message = {
         id: createId("m"),
-        role: "bot",
-        text: replyText,
+        role: "user",
+        text: trimmed || (media ? "photo" : ""),
         at: Date.now(),
-        openUrl,
-        openLabel: local.openLabel,
-        model: remote?.model || local.model,
-        tools: local.tools,
-        media: remote?.media || local.media,
-        sheetId: local.sheet?.id,
+        media,
       };
-      const job: Job | null = local.job
-        ? { ...local.job, id: createId("j"), at: Date.now() }
-        : null;
-      const file = job
-        ? {
-            name: `${local.botId}-${Date.now()}.txt`,
-            body: `${trimmed}\n\n${replyText}`,
-            at: Date.now(),
-          }
-        : null;
 
-      const rdpFile = local.desk
-        ? {
-            name: `xa1-${local.desk.code}.rdp`,
-            body: local.desk.rdp,
-            at: Date.now(),
-          }
-        : null;
+      let opened: string | undefined;
+      let localAction = false;
 
-      return {
-        ...current,
-        chat: [...current.chat, botMessage],
-        jobs: job ? [job, ...current.jobs].slice(0, 40) : current.jobs,
-        desks: local.desk ? [local.desk, ...current.desks].slice(0, 20) : current.desks,
-        files: [...(rdpFile ? [rdpFile] : []), ...(file ? [file] : []), ...(local.file ? [local.file] : []), ...current.files].slice(0, 30),
-        sheets: nextSheet.slice(0, 20),
-        memory: local.memory
-          ? [{ id: createId("mem"), text: local.memory, at: Date.now() }, ...current.memory].slice(
-              0,
-              20,
-            )
-          : current.memory,
-        bots: current.bots.map((bot) => {
-          if (bot.id === local.botId || bot.id === (botId ?? local.botId)) {
+      setState((current) => {
+        const withUser = { ...current, chat: [...current.chat, userMessage] };
+        const local = runLocalAgent({
+          text: userMessage.text,
+          bots: withUser.bots,
+          activeBotId: botId,
+          locale: withUser.locale,
+          sheets: withUser.sheets,
+        });
+        opened = local.autoOpen ? local.openUrl : undefined;
+        localAction = Boolean(local.autoOpen || local.sheet || local.desk || local.media);
+        return applyLocal(withUser, userMessage, local, botId);
+      });
+
+      if (opened) {
+        window.setTimeout(() => {
+          window.location.href = opened as string;
+        }, 120);
+      }
+
+      if (shouldAskOllama(localAction, ollama)) {
+        const reply = await askOllama({
+          config: ollama,
+          prompt: userMessage.text,
+          locale,
+          memory: state.memory,
+        });
+        if (reply) {
+          setState((current) => {
+            const last = [...current.chat].reverse().find((message) => message.role === "bot");
+            if (!last) return current;
             return {
-              ...bot,
-              log: [...bot.log, userMessage, botMessage],
-              last: replyText.slice(0, 140),
-              lastAt: Date.now(),
+              ...current,
+              chat: current.chat.map((message) =>
+                message.id === last.id ? { ...message, text: reply, model: ollama.model } : message,
+              ),
             };
-          }
-          if (local.delegatedTo && bot.id === local.delegatedTo) {
-            return {
-              ...bot,
-              last: trimmed,
-              lastAt: Date.now(),
-              log: [
-                ...bot.log,
-                {
-                  id: createId("m"),
-                  role: "system",
-                  text:
-                    current.locale === "fr"
-                      ? `Job reçu de ${botDisplayName(current.bots[0], "fr")}`
-                      : `Job received from ${botDisplayName(current.bots[0], "en")}`,
-                  at: Date.now(),
-                },
-              ],
-            };
-          }
-          return bot;
-        }),
-      };
-    });
-    if (opened && typeof window !== "undefined") {
-      window.setTimeout(() => {
-        window.location.href = opened as string;
-      }, 280);
-    }
-  }, [locale]);
+          });
+        }
+      }
+    },
+    [locale, ollama, state.memory],
+  );
 
   const setJobStatus = useCallback((id: string, status: JobStatus) => {
     switch (status) {
@@ -283,10 +301,17 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setState((current) => ({
       ...current,
       desks: [desk, ...current.desks.filter((item) => item.id !== desk.id)].slice(0, 20),
-      files: [
-        { name: `xa1-${desk.code}.rdp`, body: desk.rdp, at: Date.now() },
-        ...current.files,
-      ].slice(0, 30),
+      files: [{ name: `xa1-${desk.code}.rdp`, body: desk.rdp, at: Date.now() }, ...current.files].slice(
+        0,
+        30,
+      ),
+    }));
+  }, []);
+
+  const addFile = useCallback((file: { name: string; body: string }) => {
+    setState((current) => ({
+      ...current,
+      files: [{ name: file.name, body: file.body, at: Date.now() }, ...current.files].slice(0, 30),
     }));
   }, []);
 
@@ -302,6 +327,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     () => ({
       state,
       locale,
+      ollama,
       setLocale,
       send,
       addDesk,
@@ -309,9 +335,25 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       patchSheet,
       setJobStatus,
       toggleAlwaysOn,
+      setOllama,
+      addFile,
       reset,
     }),
-    [state, locale, setLocale, send, addDesk, upsertSheet, patchSheet, setJobStatus, toggleAlwaysOn, reset],
+    [
+      state,
+      locale,
+      ollama,
+      setLocale,
+      send,
+      addDesk,
+      upsertSheet,
+      patchSheet,
+      setJobStatus,
+      toggleAlwaysOn,
+      setOllama,
+      addFile,
+      reset,
+    ],
   );
 
   return createElement(WorkspaceContext.Provider, { value: api }, children);
