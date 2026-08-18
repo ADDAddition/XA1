@@ -1,0 +1,7 @@
+{
+  "name": "xa1-ai",
+  "compatibility_date": "2026-08-18",
+  "pages_build_output_dir": "out",
+  "observability": { "enabled": true },
+  "ai": { "binding": "AI" }
+}

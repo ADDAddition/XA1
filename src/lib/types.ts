@@ -1,0 +1,178 @@
+export type Locale = "en" | "fr";
+
+export type WorkspaceTab = "chat" | "team" | "phone";
+
+export type JobStatus = "queued" | "working" | "needs_you" | "done" | "rejected";
+
+export type MessageRole = "user" | "bot" | "system";
+
+export type AgentToolKind =
+  | "open_app"
+  | "run_shortcut"
+  | "edit_table"
+  | "write_file"
+  | "search"
+  | "create_desk"
+  | "draft";
+
+export type AgentTool = {
+  kind: AgentToolKind;
+  label: string;
+  url?: string;
+  sheetId?: string;
+  auto?: boolean;
+};
+
+export type MediaKind = "image" | "video";
+
+export type MessageMedia = {
+  kind: MediaKind;
+  url: string;
+};
+
+export type Message = {
+  id: string;
+  role: MessageRole;
+  text: string;
+  at: number;
+  openUrl?: string;
+  openLabel?: string;
+  model?: string;
+  tools?: AgentTool[];
+  media?: MessageMedia;
+  sheetId?: string;
+  queued?: AgentTool[];
+};
+
+export type BotId =
+  | "chef"
+  | "iphone"
+  | "comms"
+  | "research"
+  | "writer"
+  | "planner"
+  | "money"
+  | "sales";
+
+export type Bot = {
+  id: BotId;
+  name: string;
+  nameFr: string;
+  job: string;
+  jobFr: string;
+  accent: string;
+  last: string;
+  lastAt: number;
+  log: Message[];
+};
+
+export type Job = {
+  id: string;
+  bot: string;
+  botId: BotId;
+  task: string;
+  ask?: string;
+  status: JobStatus;
+  result?: string;
+  at: number;
+};
+
+export type MemoryNote = {
+  id: string;
+  text: string;
+  at: number;
+};
+
+export type DeskFile = {
+  name: string;
+  body: string;
+  at: number;
+};
+
+export type DeskKind = "mesh" | "rdp" | "tunnel";
+
+export type DeskSession = {
+  id: string;
+  code: string;
+  kind: DeskKind;
+  address: string;
+  port: number;
+  username: string;
+  rdp: string;
+  tunnelCommand: string;
+  createdBy: "user" | "agent";
+  createdAt: number;
+};
+
+export type Sheet = {
+  id: string;
+  name: string;
+  cols: string[];
+  rows: string[][];
+  updatedAt: number;
+};
+
+export type TableAction = "create" | "set" | "addRow" | "addCol" | "rename";
+
+export type TablePatch = {
+  action: TableAction;
+  name?: string;
+  row?: number;
+  col?: number;
+  value?: string;
+  values?: string[];
+};
+
+export type QueuedAction = {
+  url: string;
+  label: string;
+};
+
+export type WorkspaceState = {
+  bots: Bot[];
+  jobs: Job[];
+  files: DeskFile[];
+  memory: MemoryNote[];
+  chat: Message[];
+  desks: DeskSession[];
+  sheets: Sheet[];
+  queue: QueuedAction[];
+  alwaysOn: boolean;
+  locale: Locale;
+};
+
+export type OllamaConfig = {
+  url: string;
+  model: string;
+  armed: boolean;
+};
+
+export type IosIntent = {
+  text: string;
+  textFr: string;
+  url: string;
+  app: string;
+};
+
+export type AgentResult = {
+  reply: string;
+  botId: BotId;
+  openUrl?: string;
+  openLabel?: string;
+  job?: Omit<Job, "id" | "at">;
+  delegatedTo?: BotId;
+  memory?: string;
+  desk?: DeskSession;
+  sheet?: Sheet;
+  sheetPatch?: { sheetId: string; patch: TablePatch };
+  file?: DeskFile;
+  tools?: AgentTool[];
+  media?: MessageMedia;
+  model?: string;
+  autoOpen?: boolean;
+  queued?: AgentTool[];
+};
+
+export function assertNever(value: never, label: string): never {
+  throw new Error(`Unhandled ${label}: ${String(value)}`);
+}

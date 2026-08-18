@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://xa1.ai/sitemap.xml

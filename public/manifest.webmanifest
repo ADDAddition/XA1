@@ -1,0 +1,17 @@
+{
+  "name": "XA1",
+  "short_name": "XA1",
+  "description": "Free uncensored iPhone agent — Cursor for mobile",
+  "start_url": "/app",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    {
+      "src": "/media/app-icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
