@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState, type UIEvent } from "react";
 import Link from "next/link";
 import { botDisplayName, botJob } from "@/lib/bots";
 import { t } from "@/lib/i18n";
-import { scrollLeftForTab, tabFromScroll, tabIndex, WORKSPACE_TABS } from "@/lib/pager";
-import { agentOnIsLive, pendingJobs, queuedActions } from "@/lib/pending";
+import { scrollLeftForTab, tabFromScroll, WORKSPACE_TABS } from "@/lib/pager";
+import { agentOnIsLive } from "@/lib/pending";
 import { chatStarters } from "@/lib/starters";
 import { useWorkspace } from "@/lib/store";
 import type { BotId, Message, WorkspaceTab } from "@/lib/types";
@@ -17,8 +17,7 @@ import { PhonePane } from "./phone-pane";
 import { SearchPanel } from "./search-panel";
 
 export function WorkspaceApp() {
-  const { state, locale, setLocale, send, toggleAlwaysOn, addFile, setJobStatus, ollama } =
-    useWorkspace();
+  const { state, locale, setLocale, send, toggleAlwaysOn, addFile, ollama } = useWorkspace();
   const [tab, setTab] = useState<WorkspaceTab>("chat");
   const [activeBot, setActiveBot] = useState<BotId | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -31,8 +30,6 @@ export function WorkspaceApp() {
   const fr = locale === "fr";
   const fileRef = useRef<HTMLInputElement>(null);
   const live = agentOnIsLive(state.alwaysOn, visible);
-  const jobs = pendingJobs(state.jobs);
-  const queued = queuedActions(state.chat);
 
   const title = useMemo(() => {
     switch (tab) {
@@ -124,13 +121,7 @@ export function WorkspaceApp() {
         >
           <section className="pager-pane no-scrollbar">
             <div className="mx-auto flex min-h-full max-w-lg flex-col">
-              <PendingBar
-                jobs={jobs}
-                queued={queued}
-                locale={locale}
-                onApprove={(id) => setJobStatus(id, "done")}
-                onReject={(id) => setJobStatus(id, "rejected")}
-              />
+              <PendingBar queue={state.queue} locale={locale} />
               <MessageList
                 messages={state.chat}
                 empty={copy("emptyChat")}

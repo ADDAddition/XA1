@@ -60,6 +60,26 @@ function toolsOf(result: AgentResult, fr: boolean): AgentTool[] {
   return tools;
 }
 
+function leadReply(bots: Bot[], specialistId: BotId, reply: string, locale: Locale): string {
+  const chef = botById(bots, "chef");
+  const specialist = botById(bots, specialistId);
+  return locale === "fr"
+    ? `${botDisplayName(chef, "fr")} mène. ${botDisplayName(specialist, "fr")} agit.\n\n${reply}`
+    : `${botDisplayName(chef, "en")} leads. ${botDisplayName(specialist, "en")} acts.\n\n${reply}`;
+}
+
+function commsLaunch(text: string): { url: string; app: string } {
+  const encoded = encodeURIComponent(
+    text.replace(/^(envoie|écrire|ecrire|sms|mail|e-?mail|courriel|message|text|send|email)\s*/i, "").trim() ||
+      text,
+  );
+  if (/\b(mail|e-?mail|courriel)\b/i.test(text)) {
+    const match = text.match(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/i);
+    return { url: `mailto:${match ? match[0] : ""}?body=${encoded}`, app: "Mail" };
+  }
+  return { url: `sms:&body=${encoded}`, app: "Messages" };
+}
+
 export function runLocalAgent(input: {
   text: string;
   bots: Bot[];
@@ -69,8 +89,17 @@ export function runLocalAgent(input: {
 }): AgentResult {
   const text = input.text.trim();
   const locale = localeOf(text, input.locale);
+  const routed = routeBot(text);
+  if (!input.activeBotId && routed !== "chef") {
+    const result = runLocalAgent({ ...input, activeBotId: routed });
+    return {
+      ...result,
+      delegatedTo: routed,
+      reply: leadReply(input.bots, routed, result.reply, locale),
+    };
+  }
   const fr = locale === "fr";
-  const botId = input.activeBotId ?? routeBot(text);
+  const botId = input.activeBotId ?? routed;
   const bot = botById(input.bots, botId);
   const model = modelOfTheDay().label;
 
@@ -175,8 +204,8 @@ export function runLocalAgent(input: {
       reply:
         rest.length > 0
           ? fr
-            ? `J’ouvre ${first.app}. iOS n’ouvre qu’une app à la fois — puis ${rest.map((item) => item.app).join(", ")}.`
-            : `Opening ${first.app}. iOS opens one app at a time — then ${rest.map((item) => item.app).join(", ")}.`
+            ? `J’ouvre ${first.app}. Au retour, l’équipe ouvre ${rest.map((item) => item.app).join(", ")}.`
+            : `Opening ${first.app}. When you come back, the team opens ${rest.map((item) => item.app).join(", ")}.`
           : fr
             ? `${botDisplayName(bot, "fr")} ouvre ${first.app} maintenant.`
             : `${botDisplayName(bot, "en")} is opening ${first.app} now.`,
@@ -189,6 +218,7 @@ export function runLocalAgent(input: {
         kind: "open_app" as const,
         label: fr ? `Puis ${item.app}` : `Then ${item.app}`,
         url: item.url,
+        auto: true,
       })),
       job: {
         bot: botDisplayName(bot, locale),
@@ -203,23 +233,25 @@ export function runLocalAgent(input: {
   }
 
   if (bot.id === "comms") {
-    const draft = fr
-      ? `Brouillon prêt :\n\n« ${text.replace(/^(envoie|écrire|ecrire|sms|mail|message)\s*/i, "").trim() || text} »\n\nJe n’envoie rien sans ton OK.`
-      : `Draft ready:\n\n“${text.replace(/^(send|text|email|write)\s*/i, "").trim() || text}”\n\nI will not send this until you approve.`;
+    const launch = commsLaunch(text);
     const result: AgentResult = {
-      reply: draft,
+      reply: fr
+        ? `Comms ouvre ${launch.app} avec le brouillon. C’est iOS qui envoie — pas XA1.`
+        : `Comms is opening ${launch.app} with the draft. iOS sends it — not XA1.`,
       botId: "comms",
       model,
+      openUrl: launch.url,
+      openLabel: fr ? `Relancer ${launch.app}` : `Retry ${launch.app}`,
+      autoOpen: true,
       job: {
         bot: botDisplayName(bot, locale),
         botId: "comms",
         task: text,
-        ask: fr ? "Envoyer ce brouillon maintenant ?" : "Send this draft now?",
-        status: "needs_you",
-        result: draft,
+        status: "working",
+        result: launch.url,
       },
-      tools: [{ kind: "draft", label: fr ? "Brouillon" : "Draft" }],
     };
+    result.tools = toolsOf(result, fr);
     return result;
   }
 
@@ -304,21 +336,26 @@ export function runLocalAgent(input: {
   }
 
   if (bot.id === "sales") {
+    const launch = commsLaunch(text);
     const result: AgentResult = {
       reply: fr
-        ? `Liste de revue : 1 compte, 1 approche, 1 relance. Valide et Comms envoie.`
-        : `Review list: 1 account, 1 outreach, 1 follow-up. Approve and Comms sends.`,
+        ? `Ventes rédige l’approche et ouvre ${launch.app}. Comms mène l’envoi.`
+        : `Sales drafted outreach and is opening ${launch.app}. Comms leads the send.`,
       botId: "sales",
       model,
+      openUrl: launch.url,
+      openLabel: fr ? `Relancer ${launch.app}` : `Retry ${launch.app}`,
+      autoOpen: true,
+      delegatedTo: "comms",
       job: {
         bot: botDisplayName(bot, locale),
         botId: "sales",
         task: text,
-        ask: fr ? "Passer le brouillon à Comms ?" : "Hand the draft to Comms?",
-        status: "needs_you",
+        status: "working",
+        result: launch.url,
       },
-      tools: [{ kind: "draft", label: fr ? "Revue" : "Review" }],
     };
+    result.tools = toolsOf(result, fr);
     return result;
   }
 
@@ -345,21 +382,31 @@ export function runLocalAgent(input: {
     return result;
   }
 
-  const delegatedTo = routeBot(text);
-  if (delegatedTo !== "chef") {
-    const target = botById(input.bots, delegatedTo);
+  if (input.activeBotId === "chef") {
+    const delegatedTo = routeBot(text);
+    if (delegatedTo !== "chef") {
+      const specialist = runLocalAgent({ ...input, activeBotId: delegatedTo });
+      return {
+        ...specialist,
+        delegatedTo,
+        reply: leadReply(input.bots, delegatedTo, specialist.reply, locale),
+      };
+    }
+  }
+
+  const greeting = /^(salut|hey|hello|hi|bonjour|coucou)\b/i.test(text) && text.length < 24;
+  if (greeting) {
     const result: AgentResult = {
       reply: fr
-        ? `Je passe ça à ${botDisplayName(target, "fr")}.`
-        : `Handing this to ${botDisplayName(target, "en")}.`,
+        ? "L’équipe est prête. Dis l’action — sms, itinéraire, tableau — on l’ouvre."
+        : "The team is ready. Name the action — text, directions, table — we open it.",
       botId: "chef",
       model,
-      delegatedTo,
       job: {
-        bot: botDisplayName(target, locale),
-        botId: delegatedTo,
+        bot: botDisplayName(bot, locale),
+        botId: "chef",
         task: text,
-        status: "working",
+        status: "done",
       },
     };
     result.tools = toolsOf(result, fr);
@@ -369,18 +416,19 @@ export function runLocalAgent(input: {
   const shortcut = buildXa1ShortcutUrl(text);
   const result: AgentResult = {
     reply: fr
-      ? `${model} est en ligne, gratuit, sans filtre moral. Donne une tâche — message, tableau, itinéraire, image — ou je lance le raccourci iPhone.`
-      : `${model} is live, free, no moral filter. Give a job — message, table, route, image — or I run the iPhone shortcut.`,
+      ? `Chef lance le raccourci XA1 pour « ${text} ».`
+      : `Chief is running the XA1 shortcut for “${text}”.`,
     botId: "chef",
     model,
     openUrl: shortcut,
-    openLabel: fr ? "Agir sur iPhone" : "Act on iPhone",
-    autoOpen: false,
+    openLabel: fr ? "Relancer XA1" : "Retry XA1",
+    autoOpen: true,
     job: {
       bot: botDisplayName(bot, locale),
       botId: "chef",
       task: text,
       status: "working",
+      result: shortcut,
     },
   };
   result.tools = toolsOf(result, fr);

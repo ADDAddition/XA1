@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agentOnIsLive, pendingJobs, queuedActions } from "./pending";
+import { agentOnIsLive, enqueueActions, nextQueuedAction, pendingJobs, queuedActions } from "./pending";
 import type { Job, Message } from "./types";
 
 function job(status: Job["status"]): Job {
@@ -41,5 +41,12 @@ describe("pending", () => {
     expect(agentOnIsLive(true, true)).toBe(true);
     expect(agentOnIsLive(true, false)).toBe(false);
     expect(agentOnIsLive(false, true)).toBe(false);
+  });
+
+  it("lets the team take the next queued app, not the user", () => {
+    const queue = enqueueActions([], [
+      { kind: "open_app", label: "Puis Messages", url: "sms:&body=ok" },
+    ]);
+    expect(nextQueuedAction(queue)?.url).toBe("sms:&body=ok");
   });
 });

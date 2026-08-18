@@ -22,16 +22,16 @@ export const COPY = {
     addHomeHint: "Share → Add to Home Screen. XA1 opens like a native iPhone app.",
     feat1Title: "Message them like teammates",
     feat1Body:
-      "One sentence. Chief delegates. iPhone opens Maps or Messages. Tables edit like Numbers. Comms waits for your OK before anything leaves the phone.",
+      "One sentence. Chief leads. iPhone opens Maps or Messages. Tables edit like Numbers. Comms opens the draft — iOS is what sends.",
     feat2Title: "Cursor, but in your pocket",
     feat2Body:
-      "Chat, files, sheets, apps. The agent writes, patches tables, runs the XA1 shortcut, and only pings you to send.",
+      "Chat, files, sheets, apps. The team writes, patches tables, runs the XA1 shortcut, and opens the next app when you come back.",
     feat3Title: "The desk keeps working",
     feat3Body:
       "Lock the phone. Jobs stay queued. They come back with a draft, a route, a sheet — or a yes/no.",
     feat4Title: "Native iPhone actions",
     feat4Body:
-      "Maps, Messages, Mail, FaceTime, Photos, Notes, Calendar, Reminders, Files, Shortcuts. The agent acts. You confirm only the send.",
+      "Maps, Messages, Mail, FaceTime, Photos, Notes, Calendar, Reminders, Files, Shortcuts. The team opens the app. iOS asks you only to send.",
     vsTitle: "Built for iPhone first",
     vsBody:
       "Desktop agents cost hundreds. XA1 is a free uncensored teammate you text from the lock screen. Pro is optional.",
@@ -50,7 +50,7 @@ export const COPY = {
     tabDesk: "Desk",
     speakOrType: "Speak or type…",
     phoneHonest:
-      "You launch the app. A page cannot drive the phone in silence. iOS opens one app at a time.",
+      "The team opens the app. A page cannot send a text in silence. iOS opens one app at a time — the next one fires when you come back.",
     ollamaHelp:
       "Ollama runs on your Mac, same Wi‑Fi. Activate once. No key. If it’s down, Core answers.",
     activateOnce: "Activate once",
@@ -60,9 +60,9 @@ export const COPY = {
     newSheet: "New sheet",
     emptyFiles: "No sheet yet. Ask XA1 for a table, or create one.",
     teamTitle: "Team",
-    teamSub: "Bots as colleagues. Hand off a job.",
+    teamSub: "They lead. You talk. They open the app.",
     iphoneTitle: "iPhone",
-    iphoneSub: "One sentence. The app opens.",
+    iphoneSub: "You speak. The team opens the app.",
     iphoneGo: "Go",
     deskTitle: "Desk",
     deskSub: "Your PC, a peer mesh, or a free Cloudflare tunnel. No paid RDP server.",
@@ -73,10 +73,11 @@ export const COPY = {
     shortcut: "Install iPhone shortcut",
     shortcutRecipeTitle: "Or build the XA1 shortcut yourself",
     copyRecipe: "Copy the steps",
-    emptyChat: "Tell XA1 what to do. It will act on this iPhone.",
-    pendingNext: "Then open",
+    emptyChat: "Speak. The team acts on this iPhone.",
+    pendingNext: "Team’s next action",
+    agentLeads: "The team continues",
     agentPaused: "Agent on pauses when you leave this page.",
-    emptyTeam: "Tap a teammate and talk like you would in Messages.",
+    emptyTeam: "Talk to a teammate. They act.",
     files: "Files",
     memory: "What I know",
     pro: "PRO · $4.50/mo",
@@ -120,16 +121,16 @@ export const COPY = {
     addHomeHint: "Partager → Sur l’écran d’accueil. XA1 s’ouvre comme une app iPhone.",
     feat1Title: "Écris-leur comme à des collègues",
     feat1Body:
-      "Une phrase. Le Chef délègue. iPhone ouvre Plans ou Messages. Les tableaux s’éditent comme Numbers. Comms attend ton OK avant d’envoyer.",
+      "Une phrase. Le Chef mène. iPhone ouvre Plans ou Messages. Les tableaux s’éditent comme Numbers. Comms ouvre le brouillon — c’est iOS qui envoie.",
     feat2Title: "Cursor, dans ta poche",
     feat2Body:
-      "Chat, fichiers, tableaux, apps. L’agent écrit, patch les grilles, lance le raccourci XA1, et te ping seulement pour envoyer.",
+      "Chat, fichiers, tableaux, apps. L’équipe écrit, patch les grilles, lance le raccourci XA1, et ouvre l’app suivante à ton retour.",
     feat3Title: "Le bureau continue",
     feat3Body:
       "Verrouille le téléphone. Les jobs restent. Ils reviennent avec un brouillon, un itinéraire, un tableau — ou un oui/non.",
     feat4Title: "Actions iPhone natives",
     feat4Body:
-      "Plans, Messages, Mail, FaceTime, Photos, Notes, Calendrier, Rappels, Fichiers, Raccourcis. L’agent agit. Tu confirmes seulement l’envoi.",
+      "Plans, Messages, Mail, FaceTime, Photos, Notes, Calendrier, Rappels, Fichiers, Raccourcis. L’équipe ouvre l’app. iOS te demande seulement d’envoyer.",
     vsTitle: "Conçu pour iPhone d’abord",
     vsBody:
       "Les agents bureau coûtent des centaines. XA1 est un collègue gratuit, sans censure, que tu textes depuis l’écran de verrouillage. Pro est optionnel.",
@@ -148,7 +149,7 @@ export const COPY = {
     tabDesk: "Bureau",
     speakOrType: "Parle ou tape…",
     phoneHonest:
-      "Tu lances l’app. Une page ne pilote pas le téléphone en silence. iOS n’ouvre qu’une app à la fois.",
+      "L’équipe ouvre l’app. Une page n’envoie pas un SMS en silence. iOS n’ouvre qu’une app à la fois — la suivante part à ton retour.",
     ollamaHelp:
       "Ollama tourne sur ton Mac, même Wi‑Fi. Active une fois. Pas de clé. S’il est down, Core répond.",
     activateOnce: "Activer une fois",
@@ -158,9 +159,9 @@ export const COPY = {
     newSheet: "Nouveau tableau",
     emptyFiles: "Pas encore de tableau. Demande-en un à XA1, ou crée-le.",
     teamTitle: "Équipe",
-    teamSub: "Des bots comme des collègues. Passe un job.",
+    teamSub: "Ils mènent. Tu parles. Ils ouvrent l’app.",
     iphoneTitle: "iPhone",
-    iphoneSub: "Une phrase. L’app s’ouvre.",
+    iphoneSub: "Tu parles. L’équipe ouvre l’app.",
     iphoneGo: "Go",
     deskTitle: "Bureau",
     deskSub: "Ton PC, un mesh pair-à-pair, ou un tunnel Cloudflare gratuit. Pas de RDP payant.",
@@ -171,10 +172,11 @@ export const COPY = {
     shortcut: "Installer le raccourci iPhone",
     shortcutRecipeTitle: "Ou construis le raccourci XA1 toi-même",
     copyRecipe: "Copier les étapes",
-    emptyChat: "Dis à XA1 quoi faire. Il agit sur cet iPhone.",
-    pendingNext: "Puis ouvrir",
+    emptyChat: "Parle. L’équipe agit sur cet iPhone.",
+    pendingNext: "Prochaine action de l’équipe",
+    agentLeads: "L’équipe enchaîne",
     agentPaused: "Agent on se met en pause quand tu quittes cette page.",
-    emptyTeam: "Touche un collègue et parle comme dans Messages.",
+    emptyTeam: "Parle à un collègue. Il agit.",
     files: "Fichiers",
     memory: "Ce que je sais",
     pro: "PRO · 4,50 $/mois",

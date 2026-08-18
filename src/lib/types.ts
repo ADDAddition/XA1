@@ -123,6 +123,11 @@ export type TablePatch = {
   values?: string[];
 };
 
+export type QueuedAction = {
+  url: string;
+  label: string;
+};
+
 export type WorkspaceState = {
   bots: Bot[];
   jobs: Job[];
@@ -131,6 +136,7 @@ export type WorkspaceState = {
   chat: Message[];
   desks: DeskSession[];
   sheets: Sheet[];
+  queue: QueuedAction[];
   alwaysOn: boolean;
   locale: Locale;
 };

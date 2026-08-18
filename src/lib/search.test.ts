@@ -13,6 +13,7 @@ describe("searchWorkspace", () => {
       chat: [{ id: "c1", role: "user", text: "itinéraire Louvre", at: 1 }],
       desks: [],
       sheets: [],
+      queue: [],
       alwaysOn: true,
       locale: "fr",
     };

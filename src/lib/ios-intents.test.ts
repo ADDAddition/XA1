@@ -87,14 +87,16 @@ describe("runLocalAgent", () => {
     expect(result.botId).toBe("iphone");
   });
 
-  it("asks for approval before sending comms", () => {
+  it("comms opens Mail instead of waiting for a tap", () => {
     const result = runLocalAgent({
       text: "email Dana the launch recap",
       bots,
       activeBotId: "comms",
       locale: "en",
     });
-    expect(result.job?.status).toBe("needs_you");
+    expect(result.autoOpen).toBe(true);
+    expect(result.openUrl?.startsWith("mailto:")).toBe(true);
+    expect(result.job?.status).toBe("working");
     expect(result.botId).toBe("comms");
   });
 
@@ -108,7 +110,7 @@ describe("runLocalAgent", () => {
     expect(result.tools?.some((tool) => tool.kind === "edit_table")).toBe(true);
   });
 
-  it("lets chef delegate research", () => {
+  it("lets chef run research instead of handing you the job", () => {
     const result = runLocalAgent({
       text: "search sources on iPhone Shortcuts automation",
       bots,
@@ -116,5 +118,18 @@ describe("runLocalAgent", () => {
       locale: "en",
     });
     expect(result.delegatedTo).toBe("research");
+    expect(result.autoOpen).toBe(true);
+    expect(result.openUrl).toContain("google.com");
+  });
+
+  it("chat leads with the team and opens Maps", () => {
+    const result = runLocalAgent({
+      text: "itinéraire Louvre",
+      bots,
+      locale: "fr",
+    });
+    expect(result.delegatedTo).toBe("iphone");
+    expect(result.autoOpen).toBe(true);
+    expect(result.reply).toContain("Chef mène");
   });
 });

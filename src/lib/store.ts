@@ -7,6 +7,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -15,6 +16,7 @@ import { botDisplayName, createDefaultBots } from "./bots";
 import { STORAGE_KEYS } from "./constants";
 import { extractMemory, mergeMemory } from "./memory";
 import { askOllama, readOllama, shouldAskOllama, writeOllama } from "./ollama";
+import { enqueueActions, nextQueuedAction } from "./pending";
 import { applyTablePatch } from "./tables";
 import type {
   AgentResult,
@@ -39,6 +41,7 @@ export type WorkspaceApi = {
   ollama: OllamaConfig;
   setLocale: (locale: Locale) => void;
   send: (text: string, botId?: BotId, media?: Message["media"]) => Promise<void>;
+  runQueued: () => void;
   addDesk: (desk: DeskSession) => void;
   upsertSheet: (sheet: Sheet) => void;
   patchSheet: (id: string, patch: TablePatch) => void;
@@ -58,6 +61,7 @@ function emptyState(locale: Locale): WorkspaceState {
     chat: [],
     desks: [],
     sheets: [],
+    queue: [],
     alwaysOn: true,
     locale,
   };
@@ -82,6 +86,7 @@ function loadState(locale: Locale): WorkspaceState {
       ...emptyState(locale),
       ...parsed,
       sheets: Array.isArray(parsed.sheets) ? parsed.sheets : [],
+      queue: Array.isArray(parsed.queue) ? parsed.queue : [],
       locale: parsed.locale || locale,
     };
   } catch {
@@ -140,6 +145,7 @@ function applyLocal(
       ...current.files,
     ].slice(0, 30),
     sheets: nextSheet.slice(0, 20),
+    queue: enqueueActions(current.queue, local.queued ?? []),
     memory: remembered,
     bots: current.bots.map((bot) => {
       if (bot.id === local.botId || bot.id === (botId ?? local.botId)) {
@@ -162,8 +168,8 @@ function applyLocal(
               role: "system",
               text:
                 current.locale === "fr"
-                  ? `Job reçu de ${botDisplayName(current.bots[0], "fr")}`
-                  : `Job received from ${botDisplayName(current.bots[0], "en")}`,
+                  ? `${botDisplayName(current.bots[0], "fr")} a passé le job. J’agis.`
+                  : `${botDisplayName(current.bots[0], "en")} handed this off. I’m acting.`,
               at: Date.now(),
             },
           ],
@@ -179,6 +185,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<WorkspaceState>(() => emptyState("en"));
   const [ollama, setOllamaState] = useState<OllamaConfig>(readOllama);
   const [ready, setReady] = useState(false);
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   useEffect(() => {
     const nextLocale = readLocale();
@@ -193,6 +201,40 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     window.localStorage.setItem(STORAGE_KEYS.state, JSON.stringify(state));
     window.localStorage.setItem(STORAGE_KEYS.locale, locale);
   }, [ready, state, locale]);
+
+  const firing = useRef(false);
+  const runQueued = useCallback(() => {
+    if (firing.current) return;
+    const current = stateRef.current;
+    if (!current.alwaysOn) return;
+    const next = nextQueuedAction(current.queue);
+    if (!next) return;
+    firing.current = true;
+    setState((live) => ({ ...live, queue: live.queue.slice(1) }));
+    window.setTimeout(() => {
+      window.location.href = next.url;
+    }, 80);
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    let timer = 0;
+    function onReturn() {
+      if (document.visibilityState !== "visible") return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        firing.current = false;
+        runQueued();
+      }, 220);
+    }
+    document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("pageshow", onReturn);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onReturn);
+      window.removeEventListener("pageshow", onReturn);
+    };
+  }, [ready, runQueued]);
 
   const setLocale = useCallback((next: Locale) => {
     setLocaleState(next);
@@ -330,6 +372,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       ollama,
       setLocale,
       send,
+      runQueued,
       addDesk,
       upsertSheet,
       patchSheet,
@@ -345,6 +388,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       ollama,
       setLocale,
       send,
+      runQueued,
       addDesk,
       upsertSheet,
       patchSheet,

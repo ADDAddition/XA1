@@ -70,17 +70,11 @@ export function MessageList({
                   {message.openLabel ?? "Open"}
                 </a>
               ) : null}
-              {message.queued?.map((item) =>
-                item.url ? (
-                  <a
-                    key={`${message.id}-${item.label}`}
-                    href={item.url}
-                    className="mt-1.5 block rounded-full bg-white/10 px-3 py-1.5 text-center text-[13px] font-semibold"
-                  >
-                    {item.label}
-                  </a>
-                ) : null,
-              )}
+              {message.queued && message.queued.length > 0 ? (
+                <div className="mt-1.5 text-[12px] text-white/45">
+                  {message.queued.map((item) => item.label).join(" · ")}
+                </div>
+              ) : null}
             </div>
           </div>
         );
