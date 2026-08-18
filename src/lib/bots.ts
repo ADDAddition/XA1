@@ -95,15 +95,15 @@ export function routeBot(text: string): BotId {
   if (/\b(sms|imessage|email|e-?mail|mail|message|whatsapp|texte?r?|courriel)\b/i.test(low)) {
     return "comms";
   }
+  if (/\b(search|recherche|look up|cite|source|news|actualit)\b/i.test(low)) {
+    return "research";
+  }
   if (
-    /\b(maps|plans|itin[eé]raire|appelle|call|photos?|notes?|rappels?|calendrier|safari|iphone|raccourcis|shortcuts|ouvre)\b/i.test(
+    /\b(maps|plans|itin[eé]raire|appelle|call|photos?|notes?|rappels?|calendrier|safari|ouvre|open)\b/i.test(
       low,
     )
   ) {
     return "iphone";
-  }
-  if (/\b(search|recherche|look up|cite|source|news|actualit)\b/i.test(low)) {
-    return "research";
   }
   if (/\b(write|r[eé]dig|post|script|copy|blog)\b/i.test(low)) {
     return "writer";

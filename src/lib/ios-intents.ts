@@ -53,7 +53,7 @@ export function resolveIosIntent(raw: string): IosIntent | null {
     }
   }
 
-  if (/\b(e-?mail|mail|courriel)\b/i.test(low)) {
+  if (/\b(ouvre|open)\s+(e-?mail|mail|courriel)\b/i.test(low) || /^mailto:/i.test(low)) {
     const match = text.match(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/i);
     return {
       app: "Mail",
@@ -148,7 +148,7 @@ export function resolveIosIntent(raw: string): IosIntent | null {
     };
   }
 
-  if (/\b(raccourcis|shortcuts)\b/i.test(low)) {
+  if (/\b(ouvre|open)\s+(raccourcis|shortcuts)\b/i.test(low)) {
     return {
       app: "Shortcuts",
       text: "Open Shortcuts",

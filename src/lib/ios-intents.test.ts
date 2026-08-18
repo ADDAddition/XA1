@@ -25,7 +25,7 @@ describe("resolveIosIntent", () => {
   });
 
   it("opens Mail when an address is present", () => {
-    const intent = resolveIosIntent("mail support@xa1.ai");
+    const intent = resolveIosIntent("open mail support@xa1.ai");
     expect(intent?.url).toBe("mailto:support@xa1.ai");
   });
 
