@@ -11,7 +11,7 @@ describe("pager", () => {
 
   it("maps scroll position to the nearest tab", () => {
     expect(tabFromScroll(0, 390)).toBe("chat");
-    expect(tabFromScroll(200, 390)).toBe("chat");
+    expect(tabFromScroll(120, 390)).toBe("chat");
     expect(tabFromScroll(390, 390)).toBe("team");
     expect(tabFromScroll(780, 390)).toBe("phone");
     expect(tabFromScroll(0, 0)).toBe("chat");
