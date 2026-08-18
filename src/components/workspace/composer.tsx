@@ -7,10 +7,9 @@ import type { Locale } from "@/lib/types";
 type ComposerProps = {
   locale: Locale;
   onSend: (text: string) => void;
-  placeholder?: string;
 };
 
-export function Composer({ locale, onSend, placeholder }: ComposerProps) {
+export function Composer({ locale, onSend }: ComposerProps) {
   const [text, setText] = useState("");
   const [listening, setListening] = useState(false);
 
@@ -62,7 +61,7 @@ export function Composer({ locale, onSend, placeholder }: ComposerProps) {
             submit();
           }
         }}
-        placeholder={placeholder ?? t(locale, "chatPlaceholder")}
+        aria-label={t(locale, "tabChat")}
         className="max-h-32 min-h-11 flex-1 resize-none rounded-[22px] border border-white/10 bg-[#1c1c1e] px-4 py-2.5 text-[16px] text-white outline-none"
       />
       <button

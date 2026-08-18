@@ -134,7 +134,7 @@ export function DeskRdp() {
           <input
             value={joinCode}
             onChange={(event) => setJoinCode(event.target.value)}
-            placeholder={locale === "fr" ? "Code" : "Code"}
+            aria-label={locale === "fr" ? "Code bureau" : "Desk code"}
             className="h-10 w-28 rounded-full border border-white/10 bg-black px-3 text-sm"
           />
           <button

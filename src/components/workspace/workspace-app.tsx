@@ -147,7 +147,7 @@ export function WorkspaceApp() {
                     setPhoneQuery("");
                   }
                 }}
-                placeholder={locale === "fr" ? "itinéraire Louvre, sms je suis là…" : "directions Louvre, text I’m here…"}
+                aria-label={copy("iphoneTitle")}
                 className="h-12 flex-1 rounded-2xl border border-white/10 bg-[#1c1c1e] px-4 text-[16px]"
               />
               <button

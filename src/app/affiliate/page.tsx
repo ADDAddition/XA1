@@ -16,7 +16,7 @@ export default function AffiliatePage() {
   const [code, setCode] = useState("");
   const [copied, setCopied] = useState(false);
   const earnings = useMemo(() => (users * AFFILIATE_PER_USER).toFixed(2), [users]);
-  const link = `${SITE_URL}/?ref=${code || "yourcode"}`;
+  const link = `${SITE_URL}/?ref=${code}`;
 
   return (
     <div className="min-h-screen bg-black text-white">

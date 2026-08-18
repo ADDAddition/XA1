@@ -30,10 +30,6 @@ const FAQS = {
       q: "How do free decentralized RDP desks work?",
       a: "The agent or you create a desk code. Option 1: peer-to-peer WebRTC (your screen, Cloudflare STUN, no VPS). Option 2: a standard .rdp file to YOUR Windows PC on LAN. Option 3: a free cloudflared quick tunnel from your machine. Nobody rents a cloud desktop.",
     },
-    {
-      q: "Why is xa1.ai still the old site?",
-      a: "The domain xa1.ai is proxied on Cloudflare but the DNS zone is not in the same account as the xa1-ai Pages project. Deploy this repo to the existing Pages project xa1-ai (xa1-ai-82h.pages.dev), then CNAME xa1.ai to that project.",
-    },
   ],
   fr: [
     {
@@ -59,10 +55,6 @@ const FAQS = {
     {
       q: "Comment marchent les bureaux RDP gratuits et décentralisés ?",
       a: "Toi ou l’agent créez un code. 1) Mesh WebRTC pair-à-pair (ton écran, STUN Cloudflare, pas de VPS). 2) Fichier .rdp standard vers TON PC Windows en local. 3) Tunnel cloudflared gratuit depuis ta machine. Personne ne loue un bureau cloud.",
-    },
-    {
-      q: "Pourquoi xa1.ai montre encore l’ancien site ?",
-      a: "Le domaine xa1.ai passe par Cloudflare, mais la zone DNS n’est pas dans le même compte que le projet Pages xa1-ai. Déploie ce dépôt sur xa1-ai (xa1-ai-82h.pages.dev), puis CNAME xa1.ai vers ce projet.",
     },
   ],
 };

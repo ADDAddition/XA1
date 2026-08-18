@@ -3,7 +3,7 @@
 import { FormEvent, useState } from "react";
 import { SiteFooter, SiteHeader } from "@/components/site/site-chrome";
 import { useLocale } from "@/components/site/locale-provider";
-import { STORAGE_KEYS, SUPPORT_EMAIL } from "@/lib/constants";
+import { SUPPORT_EMAIL } from "@/lib/constants";
 import { t } from "@/lib/i18n";
 
 export default function ContactPage() {
@@ -13,15 +13,12 @@ export default function ContactPage() {
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const payload = {
-      name: String(form.get("name") ?? ""),
-      email: String(form.get("email") ?? ""),
-      subject: String(form.get("subject") ?? ""),
-      message: String(form.get("message") ?? ""),
-      at: Date.now(),
-    };
-    const existing = JSON.parse(window.localStorage.getItem(STORAGE_KEYS.contact) || "[]") as unknown[];
-    window.localStorage.setItem(STORAGE_KEYS.contact, JSON.stringify([payload, ...existing].slice(0, 20)));
+    const name = String(form.get("name") ?? "");
+    const email = String(form.get("email") ?? "");
+    const subject = String(form.get("subject") ?? "");
+    const message = String(form.get("message") ?? "");
+    const body = encodeURIComponent(`${message}\n\n— ${name} <${email}>`);
+    window.location.href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${body}`;
     setSent(true);
   }
 

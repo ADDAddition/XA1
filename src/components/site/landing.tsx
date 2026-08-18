@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { IPHONE_SHORTCUT_URL, STRIPE_CHECKOUT_URL } from "@/lib/constants";
+import { BOT_CATALOG, botDisplayName, botJob } from "@/lib/bots";
 import { t } from "@/lib/i18n";
 import { useLocale } from "./locale-provider";
 
@@ -46,29 +47,24 @@ export function LandingPage() {
         <div className="flex justify-center">
           <div className="phone-frame">
             <div className="phone-screen flex flex-col bg-black text-white">
-              <div className="px-5 pb-3 pt-8 text-center text-[11px] text-white/40">9:41</div>
-              <div className="px-5">
+              <div className="px-5 pb-2 pt-6">
                 <div className="text-xs text-white/40">{copy("teamTitle")}</div>
-                <div className="mt-1 text-2xl font-semibold">{copy("heroKicker")}</div>
+                <div className="mt-1 text-2xl font-semibold">XA1</div>
               </div>
-              <div className="mt-4 flex-1 space-y-2 px-4">
-                {[
-                  ["Chief", locale === "fr" ? "Je passe ça à iPhone." : "Handing this to iPhone."],
-                  ["iPhone", locale === "fr" ? "Plans · Louvre" : "Maps · Louvre"],
-                  ["Comms", locale === "fr" ? "Brouillon prêt. À toi." : "Draft ready. Needs you."],
-                ].map(([name, line]) => (
-                  <div key={name} className="rounded-2xl bg-[#1c1c1e] px-3 py-3">
-                    <div className="text-sm font-medium">{name}</div>
-                    <div className="text-xs text-white/50">{line}</div>
+              <div className="mt-2 flex-1 space-y-2 overflow-auto px-4">
+                {BOT_CATALOG.map((bot) => (
+                  <div key={bot.id} className="rounded-2xl bg-[#1c1c1e] px-3 py-3">
+                    <div className="text-sm font-medium">{botDisplayName(bot, locale)}</div>
+                    <div className="text-xs text-white/50">{botJob(bot, locale)}</div>
                   </div>
                 ))}
               </div>
-              <div className="grid grid-cols-4 border-t border-white/10 py-3 text-center text-[10px] text-white/40">
-                <div className="text-white">{copy("tabChat")}</div>
-                <div>{copy("tabTeam")}</div>
-                <div>{copy("tabIphone")}</div>
-                <div>{copy("tabDesk")}</div>
-              </div>
+              <Link
+                href="/app"
+                className="m-3 flex h-11 items-center justify-center rounded-2xl bg-white text-sm font-semibold text-black"
+              >
+                {copy("heroCta")}
+              </Link>
             </div>
           </div>
         </div>

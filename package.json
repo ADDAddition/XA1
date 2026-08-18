@@ -10,7 +10,8 @@
     "lint": "next lint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "cf:desk-worker": "npx wrangler deploy cloudflare/desk-worker.js --name xa1-desk --compatibility-date 2026-08-18"
+    "pages:build": "next build",
+    "pages:deploy": "next build && wrangler pages deploy out --project-name xa1-ai"
   },
   "dependencies": {
     "next": "^15.4.6",
