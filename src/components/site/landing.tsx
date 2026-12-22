@@ -273,7 +273,7 @@ export function LandingPage() {
             {locale === "fr" ? "Outils & Skills" : "Tools & Skills"}
           </p>
           <h2 className="section-header mt-3 text-[30px] font-semibold tracking-[-0.03em] text-white md:text-[40px]">
-            {locale === "fr" ? "8 modules actifs, prêts à l’emploi" : "8 active modules, ready to use"}
+            {locale === "fr" ? XA1_SKILLS.length + " modules actifs, prêts à l’emploi" : XA1_SKILLS.length + " active modules, ready to use"}
           </h2>
           <p className="mt-3 text-[16px] text-white/55">
             {locale === "fr"

@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { runLocalAgent, createId } from "./agent";
-import { enqueueBackground } from "./bg-queue";
+import { enqueueBackground, getDeviceId } from "./bg-queue";
 import { createDefaultBots } from "./bots";
 import { STORAGE_KEYS } from "./constants";
 import { buildSandboxCallbackUrl, DEFAULT_MACROS, sanitizeActionSteps } from "./ios-actions";
@@ -29,8 +29,11 @@ import type {
   JobStatus,
   Locale,
   Macro,
+  GeneratedFile,
   Message,
+  ModelMode,
   OllamaConfig,
+  ToolLogEntry,
   Sheet,
   TablePatch,
   WebSource,
@@ -62,6 +65,8 @@ export type WorkspaceApi = {
   setJobStatus: (id: string, status: JobStatus) => void;
   toggleAlwaysOn: () => void;
   toggleFluidMode: () => void;
+  setModelMode: (mode: ModelMode) => void;
+  toggleThinking: () => void;
   setOllama: (config: OllamaConfig) => void;
   addFile: (file: { name: string; body: string }) => void;
   addMacro: (macro: { name: string; icon?: string; steps: IosActionStep[] }) => void;
@@ -105,6 +110,8 @@ function emptyState(locale: Locale): WorkspaceState {
     macros: [...DEFAULT_MACROS],
     alwaysOn: true,
     fluidMode: true,
+    modelMode: "auto",
+    showThinking: true,
     locale,
   };
 }
@@ -165,6 +172,7 @@ function applyLocal(
     sources: local.sources,
     sheetId: local.sheet?.id,
     queued: local.queued,
+    pending: Boolean(local.needsAi),
   };
   const job: Job | null = local.job ? { ...local.job, id: createId("j"), at: Date.now() } : null;
   const rdpFile = local.desk
@@ -231,6 +239,10 @@ function updateBotReply(
     actions?: IosActionStep[];
     sources?: WebSource[];
     habits?: string[];
+    reasoning?: string;
+    toolLog?: ToolLogEntry[];
+    files?: GeneratedFile[];
+    pending?: boolean;
   },
 ): WorkspaceState {
   const apply = (message: Message): Message =>
@@ -244,6 +256,10 @@ function updateBotReply(
           media: patch.media ?? message.media,
           actions: patch.actions && patch.actions.length > 0 ? patch.actions : message.actions,
           sources: patch.sources && patch.sources.length > 0 ? patch.sources : message.sources,
+          reasoning: patch.reasoning !== undefined ? patch.reasoning : message.reasoning,
+          toolLog: patch.toolLog !== undefined ? patch.toolLog : message.toolLog,
+          files: patch.files !== undefined ? patch.files : message.files,
+          pending: patch.pending !== undefined ? patch.pending : false,
         }
       : message;
 
@@ -469,8 +485,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             history,
             locale: activeLocale,
             botId: botId ?? local.botId,
+            mode: snapshot.modelMode || "auto",
+            deviceId: snapshot.modelMode === "direct" ? "" : getDeviceId(),
             forceWeb: Boolean(local.forceWeb),
-            memory: snapshot.memory.slice(0, 15).map((m) => m.text),
+            memory: snapshot.modelMode === "direct" ? [] : snapshot.memory.slice(0, 15).map((m) => m.text),
             files: snapshot.files.slice(0, 4).map((f) => ({ name: f.name, body: f.body })),
             image: media?.kind === "image" && media.url.startsWith("data:image/") ? media.url : undefined,
           }),
@@ -484,6 +502,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           actions?: IosActionStep[];
           sources?: WebSource[];
           habits?: string[];
+          reasoning?: string;
+          toolLog?: ToolLogEntry[];
+          files?: GeneratedFile[];
         };
 
         const replyText =
@@ -502,6 +523,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             actions: sanitizeActionSteps(data.actions),
             sources: Array.isArray(data.sources) ? data.sources : [],
             habits: Array.isArray(data.habits) ? data.habits : [],
+            reasoning: typeof data.reasoning === "string" ? data.reasoning : "",
+            toolLog: Array.isArray(data.toolLog) ? data.toolLog : [],
+            files: Array.isArray(data.files) ? data.files : [],
+            pending: false,
           }),
         );
         if (!data.open) autoLaunchActions(botMessageId, sanitizeActionSteps(data.actions));
@@ -538,26 +563,31 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       }));
     };
     const fluid = stateRef.current.fluidMode !== false;
-    if (fluid && isAppleMobile()) {
+    if (!fluid) return;
+    const label = steps.map((step) => step.action).join(", ").slice(0, 120);
+    // Always mirror into /api/queue in Fluid mode so background iOS automation can also pick it up
+    void enqueueBackground(steps, label).then((ok) => {
+      if (ok && !isAppleMobile()) markWith("bgQueued");
+    });
+    if (isAppleMobile()) {
       markWith("launched");
       const url = buildSandboxCallbackUrl(steps, window.location.origin + "/app");
       window.setTimeout(() => {
         window.location.href = url;
-      }, 350);
-      return;
-    }
-    // Not launched live (desktop/Android, or Fluid off): chain multi-step plans into the
-    // background queue so the Sandbox XA1 automation can run them later.
-    if (steps.length >= 2) {
-      const label = steps.map((step) => step.action).join(", ").slice(0, 120);
-      void enqueueBackground(steps, label).then((ok) => {
-        if (ok) markWith("bgQueued");
-      });
+      }, 280);
     }
   }, []);
 
   const toggleFluidMode = useCallback(() => {
     setState((current) => ({ ...current, fluidMode: current.fluidMode === false }));
+  }, []);
+
+  const setModelMode = useCallback((mode: ModelMode) => {
+    setState((current) => ({ ...current, modelMode: mode }));
+  }, []);
+
+  const toggleThinking = useCallback(() => {
+    setState((current) => ({ ...current, showThinking: current.showThinking === false }));
   }, []);
 
   const setJobStatus = useCallback((id: string, status: JobStatus) => {
@@ -700,6 +730,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setJobStatus,
       toggleAlwaysOn,
       toggleFluidMode,
+      setModelMode,
+      toggleThinking,
       setOllama,
       addFile,
       addMacro,
@@ -722,6 +754,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setJobStatus,
       toggleAlwaysOn,
       toggleFluidMode,
+      setModelMode,
+      toggleThinking,
       setOllama,
       addFile,
       addMacro,

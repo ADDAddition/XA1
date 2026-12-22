@@ -1,5 +1,22 @@
 export type Locale = "en" | "fr";
 
+export type ModelMode = "auto" | "reasoning" | "code" | "fast" | "direct";
+
+export type ToolLogEntry = {
+  tool: string;
+  input: string;
+  status: "ok" | "error";
+  ms: number;
+  summary?: string;
+};
+
+export type GeneratedFile = {
+  name: string;
+  mime: string;
+  content: string;
+  isSvg?: boolean;
+};
+
 export type WorkspaceTab = "chat" | "team" | "phone";
 
 export type JobStatus = "queued" | "working" | "needs_you" | "done" | "rejected";
@@ -66,6 +83,10 @@ export type Message = {
   launched?: boolean;
   /** Steps were sent to the background queue (/api/queue). */
   bgQueued?: boolean;
+  reasoning?: string;
+  toolLog?: ToolLogEntry[];
+  files?: GeneratedFile[];
+  pending?: boolean;
   sheetId?: string;
   queued?: AgentTool[];
 };
@@ -167,6 +188,8 @@ export type WorkspaceState = {
   alwaysOn: boolean;
   /** Fluid mode: auto-run Sandbox XA1 actions on iPhone right after the reply. Default on. */
   fluidMode?: boolean;
+  modelMode?: ModelMode;
+  showThinking?: boolean;
   locale: Locale;
 };
 

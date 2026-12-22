@@ -397,8 +397,8 @@ export function PhonePane() {
           </h3>
           <p className="mt-1.5 text-[13px] leading-relaxed text-white/60">
             {fr
-              ? "Le bouton « File arrière-plan » d’une carte d’actions empile les étapes. Sur ordinateur ou Android, ou quand le mode Fluide est désactivé, un plan de 2 étapes ou plus est empilé automatiquement."
-              : "The “Background queue” button on an action card stacks the steps. On desktop or Android, or when Fluid mode is off, a plan with 2 or more steps is queued automatically."}
+              ? "Les actions s’exécutent automatiquement sur iPhone et s’empilent en file arrière-plan sur ordinateur ou Android."
+              : "Actions run automatically on iPhone and queue in the background on desktop or Android."}
           </p>
           <ol className="mt-2.5 space-y-2 text-[13px] leading-relaxed text-white/75">
             <li>

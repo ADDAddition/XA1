@@ -41,33 +41,26 @@ export function ActionCard({
     setBg(ok ? "done" : "error");
   }
 
-  const bgLabel =
-    bg === "done"
-      ? fr ? "En file ✓" : "Queued ✓"
-      : bg === "busy"
-        ? "…"
-        : bg === "error"
-          ? fr ? "Échec, réessaie" : "Failed, retry"
-          : fr ? "File arrière-plan" : "Background queue";
-
   if ((launched || queued) && !expanded) {
     return (
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-left">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-[12px] font-medium text-white/85">
-          <span aria-hidden="true">⚡</span>
-          {launched ? (fr ? "Lancé sur iPhone" : "Launched on iPhone") : fr ? "Ajouté à la file arrière-plan" : "Added to background queue"}
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#111113] px-3 py-1 text-[12px] font-medium text-white/85">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#30d158]" aria-hidden="true" />
+          {launched
+            ? fr ? "Lancé sur iPhone" : "Launched on iPhone"
+            : fr ? "Exécuté automatiquement · File" : "Auto-executed · Queue"}
           <span className="text-white/40">· {count}</span>
         </span>
         <a
           href={callbackUrl}
-          className="inline-flex items-center rounded-full border border-white/10 px-3 py-1.5 text-[12px] font-medium text-white/75"
+          className="inline-flex items-center rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-white/60 hover:text-white"
         >
-          {launched ? (fr ? "Rejouer" : "Replay") : fr ? "Lancer maintenant" : "Run now"}
+          {fr ? "Relancer" : "Rerun"}
         </a>
         <button
           type="button"
           onClick={() => setExpanded(true)}
-          className="inline-flex items-center rounded-full px-2 py-1.5 text-[12px] text-white/45"
+          className="inline-flex items-center rounded-full px-2 py-1 text-[11px] text-white/45 hover:text-white/75"
         >
           {fr ? "Détails" : "Details"}
         </button>
@@ -123,7 +116,7 @@ export function ActionCard({
           href={callbackUrl}
           className="flex-1 rounded-full bg-white px-3 py-1.5 text-center text-[12px] font-semibold text-black"
         >
-          {launched ? (fr ? "Rejouer sur iPhone" : "Replay on iPhone") : fr ? "Exécuter sur iPhone" : "Run on iPhone"}
+          {launched || queued ? (fr ? "Relancer sur iPhone" : "Rerun on iPhone") : fr ? "Exécuter sur iPhone" : "Run on iPhone"}
         </a>
         <button
           type="button"
@@ -131,7 +124,7 @@ export function ActionCard({
           disabled={bg === "busy" || bg === "done"}
           className="rounded-full border border-white/12 bg-white/[0.04] px-3 py-1.5 text-[12px] font-medium text-white/80 disabled:opacity-70"
         >
-          {bgLabel}
+          {bg === "done" ? (fr ? "En file ✓" : "Queued ✓") : fr ? "File arrière-plan" : "Background queue"}
         </button>
         <button
           type="button"
@@ -141,7 +134,7 @@ export function ActionCard({
               setCopied(true);
               window.setTimeout(() => setCopied(false), 1600);
             } catch {
-              // ignore clipboard errors
+              // ignore
             }
           }}
           className="rounded-full bg-white/12 px-3 py-1.5 text-[12px] font-medium text-white/85"

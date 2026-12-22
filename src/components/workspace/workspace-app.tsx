@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type UIEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { botDisplayName, botJob } from "@/lib/bots";
 import { t } from "@/lib/i18n";
-import { scrollLeftForTab, tabFromScroll, WORKSPACE_TABS } from "@/lib/pager";
+import { WORKSPACE_TABS } from "@/lib/pager";
 import { agentOnIsLive } from "@/lib/pending";
 import { chatStarters } from "@/lib/starters";
 import { useWorkspace } from "@/lib/store";
-import type { BotId, Message, WorkspaceTab } from "@/lib/types";
+import type { BotId, Message, ModelMode, WorkspaceTab } from "@/lib/types";
 import { assertNever } from "@/lib/types";
 import { Composer } from "./composer";
 import { MessageList } from "./message-list";
@@ -18,21 +18,62 @@ import { SkillsButton } from "./skills-panel";
 import { StarfieldCanvas } from "./starfield-canvas";
 import { SearchPanel } from "./search-panel";
 
+const MODEL_MODES: { id: ModelMode; fr: string; en: string }[] = [
+  { id: "auto", fr: "Auto", en: "Auto" },
+  { id: "reasoning", fr: "Raisonnement", en: "Reasoning" },
+  { id: "code", fr: "Code", en: "Code" },
+  { id: "fast", fr: "Rapide", en: "Fast" },
+  { id: "direct", fr: "Direct", en: "Direct" },
+];
+
+function botStarters(botId: BotId, fr: boolean) {
+  const map: Record<BotId, { fr: string[]; en: string[] }> = {
+    chef: { fr: ["Météo Montréal et prix du Bitcoin", "Crée un plan de journée"], en: ["Montreal weather and Bitcoin price", "Create a daily plan"] },
+    iphone: { fr: ["Mets le mode nuit et baisse la luminosité à 20", "Rappelle-moi d’appeler à 18 h"], en: ["Enable night mode and set brightness to 20", "Remind me to call at 6 PM"] },
+    comms: { fr: ["Rédige un courriel pro court", "Réponds au dernier SMS que je suis en route"], en: ["Draft a short professional email", "Reply to the last SMS that I'm on my way"] },
+    research: { fr: ["Actualités IA aujourd’hui", "Compare 3 outils open-source"], en: ["AI news today", "Compare 3 open-source tools"] },
+    writer: { fr: ["Écris un post court percutant", "Résume mes idées en 5 points"], en: ["Write a crisp short post", "Summarize my ideas in 5 points"] },
+    planner: { fr: ["Crée un fichier .ics pour demain 10 h", "Organise ma semaine"], en: ["Create an .ics file for tomorrow 10 AM", "Organize my week"] },
+    money: { fr: ["Convertis 250 USD en CAD", "Prix BTC et ETH en CAD"], en: ["Convert 250 USD to CAD", "BTC and ETH price in CAD"] },
+    sales: { fr: ["Rédige un message de suivi client", "Pitch produit en 3 phrases"], en: ["Write a client follow-up message", "3-sentence product pitch"] },
+  };
+  const list = (map[botId] || map.chef)[fr ? "fr" : "en"];
+  return list.map((text) => ({ label: text, text }));
+}
+
 export function WorkspaceApp() {
-  const { state, locale, setLocale, send, toggleAlwaysOn, toggleFluidMode, addFile, ollama } = useWorkspace();
-  const fluidOn = state.fluidMode !== false;
+  const {
+    state,
+    locale,
+    setLocale,
+    send,
+    toggleAlwaysOn,
+    setModelMode,
+    toggleThinking,
+    addFile,
+    ollama,
+  } = useWorkspace();
+  const thinkingOn = state.showThinking !== false;
+  const modelMode: ModelMode = state.modelMode || "auto";
   const [tab, setTab] = useState<WorkspaceTab>("chat");
   const [activeBot, setActiveBot] = useState<BotId | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [filesOpen, setFilesOpen] = useState(false);
   const [visible, setVisible] = useState(true);
-  const pagerRef = useRef<HTMLDivElement>(null);
-  const fromBar = useRef(false);
   const copy = (key: Parameters<typeof t>[1]) => t(locale, key);
   const bot = state.bots.find((item) => item.id === activeBot) ?? null;
   const fr = locale === "fr";
   const fileRef = useRef<HTMLInputElement>(null);
   const live = agentOnIsLive(state.alwaysOn, visible);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const tParam = params.get("tab");
+    if (tParam === "team" || tParam === "phone" || tParam === "chat") {
+      setTab(tParam);
+    }
+  }, []);
 
   const title = useMemo(() => {
     switch (tab) {
@@ -58,33 +99,7 @@ export function WorkspaceApp() {
     return () => document.removeEventListener("visibilitychange", syncVisible);
   }, []);
 
-  useEffect(() => {
-    const el = pagerRef.current;
-    if (!el) return;
-    const align = () => {
-      el.scrollTo({ left: scrollLeftForTab(tab, el.clientWidth), behavior: "auto" });
-    };
-    const observer = new ResizeObserver(align);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [tab]);
-
   function go(next: WorkspaceTab) {
-    if (next === "team" && tab !== "team") setActiveBot(null);
-    setTab(next);
-    const el = pagerRef.current;
-    if (!el) return;
-    fromBar.current = true;
-    el.scrollTo({ left: scrollLeftForTab(next, el.clientWidth), behavior: "smooth" });
-    window.setTimeout(() => {
-      fromBar.current = false;
-    }, 420);
-  }
-
-  function onPagerScroll(event: UIEvent<HTMLDivElement>) {
-    if (fromBar.current) return;
-    const next = tabFromScroll(event.currentTarget.scrollLeft, event.currentTarget.clientWidth);
-    if (next === tab) return;
     if (next === "team" && tab !== "team") setActiveBot(null);
     setTab(next);
   }
@@ -95,58 +110,63 @@ export function WorkspaceApp() {
 
   return (
     <div className="app-shell safe-pad">
-      <header className="flex items-end justify-between px-5 pb-2 pt-2">
-        <div>
-          <div className="flex items-center gap-2 text-[12px] text-white/40">
-            <span className="font-semibold tracking-tight text-white/70">XA1</span>
-            {live ? <span className="live-dot">{fr ? "Live" : "Live"}</span> : null}
-            {state.alwaysOn && !visible ? (
-              <span className="text-[11px] text-white/30">{copy("agentPaused")}</span>
-            ) : null}
-            {ollama.armed ? <span className="text-[11px] text-white/30">{ollama.model}</span> : null}
+      <header className="shrink-0 border-b border-white/[0.06] bg-black/85 px-4 pb-2 pt-2 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-2xl items-end justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 text-[12px] text-white/40">
+              <span className="font-semibold tracking-tight text-white/70">XA1</span>
+              {live ? <span className="live-dot">Live</span> : null}
+              {ollama.armed ? <span className="text-[11px] text-white/30">{ollama.model}</span> : null}
+            </div>
+            <h1 className="truncate text-[30px] font-bold leading-tight tracking-tight sm:text-[34px]">{title}</h1>
           </div>
-          <h1 className="text-[34px] font-bold tracking-tight">{title}</h1>
+          <div className="mb-0.5 flex shrink-0 items-center gap-1.5">
+            <SkillsButton locale={locale} />
+            <button
+              type="button"
+              onClick={toggleThinking}
+              aria-pressed={thinkingOn}
+              title={fr ? "Afficher la réflexion et les outils" : "Show thinking and tools"}
+              className={`inline-flex items-center gap-1 rounded-full bg-[#1c1c1e] px-2.5 py-1.5 text-xs transition ${thinkingOn ? "text-white/85" : "text-white/40"}`}
+            >
+              <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${thinkingOn ? "bg-white/80" : "bg-white/25"}`} />
+              Thinking
+            </button>
+            <button
+              type="button"
+              onClick={() => setLocale(locale === "en" ? "fr" : "en")}
+              className="rounded-full bg-[#1c1c1e] px-2.5 py-1.5 text-xs text-white/70"
+            >
+              {locale.toUpperCase()}
+            </button>
+          </div>
         </div>
-        <div className="mb-1 flex items-center gap-1.5">
-          <SkillsButton locale={locale} />
-        <button
-          type="button"
-          onClick={toggleFluidMode}
-          aria-pressed={fluidOn}
-          title={
-            fr
-              ? "Mode Fluide : lance les actions sur iPhone automatiquement"
-              : "Fluid mode: runs actions on iPhone automatically"
-          }
-          className={
-            "inline-flex items-center gap-1 rounded-full bg-[#1c1c1e] px-2.5 py-1.5 text-xs transition " +
-            (fluidOn ? "text-white/80" : "text-white/40")
-          }
-        >
-          <span
-            aria-hidden="true"
-            className={"h-1.5 w-1.5 rounded-full " + (fluidOn ? "bg-[#30d158]" : "bg-white/25")}
-          />
-          {fr ? "Fluide" : "Fluid"}
-        </button>
-        <button
-          type="button"
-          onClick={() => setLocale(locale === "en" ? "fr" : "en")}
-          className="rounded-full bg-[#1c1c1e] px-3 py-1.5 text-xs text-white/70"
-        >
-          {locale.toUpperCase()}
-        </button>
+
+        {/* Discreet matte model router bar */}
+        <div className="mx-auto mt-2 flex max-w-2xl items-center gap-1 overflow-x-auto no-scrollbar" role="group" aria-label={fr ? "Mode IA" : "AI Mode"}>
+          {MODEL_MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => setModelMode(m.id)}
+              aria-pressed={modelMode === m.id}
+              className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                modelMode === m.id
+                  ? "bg-white text-black"
+                  : "border border-white/10 bg-[#111113] text-white/60 hover:text-white"
+              }`}
+            >
+              {fr ? m.fr : m.en}
+            </button>
+          ))}
         </div>
       </header>
 
       <div className="relative min-h-0 flex-1 overflow-hidden bg-black">
         <StarfieldCanvas />
-        <div
-          ref={pagerRef}
-          className="pager no-scrollbar relative z-10"
-          onScroll={onPagerScroll}
-        >
-          <section className="pager-pane no-scrollbar">
+
+        <div className="relative z-10 h-full w-full overflow-y-auto no-scrollbar">
+          {tab === "chat" ? (
             <div className="mx-auto flex min-h-full max-w-lg flex-col">
               <PendingBar queue={state.queue} locale={locale} />
               <MessageList
@@ -156,29 +176,30 @@ export function WorkspaceApp() {
                 onStarter={(text) => void send(text)}
               />
             </div>
-          </section>
-
-          <section className="pager-pane no-scrollbar">
-            {!bot ? (
-              <div className="mx-auto max-w-lg px-4 pb-8">
-                <p className="mb-4 text-[15px] text-white/45">{copy("teamSub")}</p>
+          ) : tab === "team" ? (
+            !bot ? (
+              <div className="mx-auto max-w-lg px-4 pb-8 pt-3">
+                <p className="mb-4 text-[15px] text-white/55">{copy("teamSub")}</p>
                 <div className="space-y-2">
                   {state.bots.map((item) => (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => setActiveBot(item.id)}
-                      className="flex w-full items-center gap-3 rounded-[22px] bg-[#1c1c1e] px-3 py-3 text-left"
+                      className="flex w-full items-center gap-3 rounded-[22px] border border-white/[0.06] bg-[#1c1c1e] px-3.5 py-3 text-left transition hover:border-white/15"
                     >
                       <div
-                        className="flex h-12 w-12 items-center justify-center rounded-full text-[17px] font-semibold text-black"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[16px] font-semibold text-black"
                         style={{ background: item.accent }}
                       >
                         {botDisplayName(item, locale).slice(0, 1)}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="text-[17px] font-medium">{botDisplayName(item, locale)}</div>
-                        <div className="truncate text-[13px] text-white/40">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[16px] font-medium text-white">{botDisplayName(item, locale)}</span>
+                          <span className="text-[11px] text-white/40">→</span>
+                        </div>
+                        <div className="truncate text-[13px] text-white/50">
                           {item.last || botJob(item, locale)}
                         </div>
                       </div>
@@ -187,7 +208,7 @@ export function WorkspaceApp() {
                 </div>
               </div>
             ) : (
-              <div className="mx-auto flex min-h-full max-w-lg flex-col">
+              <div className="mx-auto flex min-h-full max-w-lg flex-col pt-2">
                 <button
                   type="button"
                   onClick={() => setActiveBot(null)}
@@ -195,15 +216,21 @@ export function WorkspaceApp() {
                 >
                   ← {copy("teamTitle")}
                 </button>
-                <MessageList messages={bot.log} empty={botJob(bot, locale)} />
+                <MessageList
+                  messages={bot.log}
+                  empty={botJob(bot, locale)}
+                  starters={botStarters(bot.id, fr)}
+                  onStarter={(text) => void send(text, bot.id)}
+                />
               </div>
-            )}
-          </section>
-
-          <section className="pager-pane no-scrollbar">
-            <PhonePane />
-          </section>
+            )
+          ) : (
+            <div className="pt-3">
+              <PhonePane />
+            </div>
+          )}
         </div>
+
         {searchOpen ? <SearchPanel onClose={() => setSearchOpen(false)} /> : null}
         {filesOpen ? (
           <div className="absolute inset-0 z-20 overflow-y-auto bg-black/94 px-4 pt-4">
@@ -288,7 +315,7 @@ export function WorkspaceApp() {
       </nav>
       <div className="home-indicator" aria-hidden="true" />
       <div className="flex justify-center gap-5 pb-1 text-[11px] text-white/22">
-        <Link href="/">{fr ? "xa1.ai" : "xa1.ai"}</Link>
+        <Link href="/">xa1.ai</Link>
         <Link href="/faq">FAQ</Link>
       </div>
     </div>
@@ -340,17 +367,16 @@ function TabIcon({ name }: { name: WorkspaceTab }) {
     case "team":
       return (
         <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <circle cx="9" cy="8" r="3" />
-          <circle cx="16.5" cy="9" r="2.4" />
-          <path d="M3.5 18.5c.4-3 3-4.5 5.5-4.5s5.1 1.5 5.5 4.5" />
-          <path d="M14 18.5c.2-1.6 1.4-2.8 3.2-2.8 1.7 0 2.9 1.1 3.3 2.8" />
+          <circle cx="9" cy="8" r="3.2" />
+          <circle cx="16.5" cy="9.5" r="2.5" />
+          <path d="M3.5 18.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5v.5h-11v-.5Zm11.5.5v-.5c0-1.5-.5-2.8-1.4-3.8.8-.4 1.8-.7 2.9-.7 2.4 0 4.5 1.6 4.5 4.2v.8h-6Z" />
         </svg>
       );
     case "phone":
       return (
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <rect x="7" y="2" width="10" height="20" rx="2.4" />
-          <rect x="10" y="18.2" width="4" height="1.2" rx="0.6" fill="black" />
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <rect x="6.5" y="2.5" width="11" height="19" rx="2.6" />
+          <path d="M10.5 18.5h3" strokeLinecap="round" />
         </svg>
       );
     default: {

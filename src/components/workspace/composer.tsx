@@ -63,6 +63,9 @@ export function Composer({
   const [text, setText] = useState("");
   const [listening, setListening] = useState(false);
   const cameraRef = useRef<HTMLInputElement>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const [transcribing, setTranscribing] = useState(false);
   const fr = locale === "fr";
 
   function submit(event?: FormEvent) {
@@ -73,19 +76,51 @@ export function Composer({
     setText("");
   }
 
-  function voice() {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) return;
-    const recognition = new SpeechRecognition();
-    recognition.lang = locale === "fr" ? "fr-FR" : "en-US";
-    recognition.onresult = (event: SpeechRecognitionEvent) => {
-      const spoken = event.results[0]?.[0]?.transcript ?? "";
-      setText(spoken);
+  async function voice() {
+    if (listening && recorderRef.current) {
+      recorderRef.current.stop();
       setListening(false);
-    };
-    recognition.onend = () => setListening(false);
-    setListening(true);
-    recognition.start();
+      return;
+    }
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRecognition) {
+      const recognition = new SpeechRecognition();
+      recognition.lang = locale === "fr" ? "fr-CA" : "en-US";
+      recognition.onresult = (event: SpeechRecognitionEvent) => {
+        const spoken = event.results[0]?.[0]?.transcript ?? "";
+        setText((prev) => (prev ? prev + " " + spoken : spoken));
+        setListening(false);
+      };
+      recognition.onend = () => setListening(false);
+      setListening(true);
+      recognition.start();
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const rec = new MediaRecorder(stream);
+      chunksRef.current = [];
+      rec.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
+      rec.onstop = async () => {
+        stream.getTracks().forEach((tr) => tr.stop());
+        const blob = new Blob(chunksRef.current, { type: rec.mimeType || "audio/webm" });
+        setTranscribing(true);
+        try {
+          const res = await fetch("/api/transcribe", { method: "POST", headers: { "content-type": blob.type || "audio/webm" }, body: blob });
+          const data = (await res.json().catch(() => ({}))) as { text?: string };
+          if (data.text) setText((prev) => (prev ? prev + " " + data.text : data.text!));
+        } finally {
+          setTranscribing(false);
+          recorderRef.current = null;
+        }
+      };
+      recorderRef.current = rec;
+      setListening(true);
+      rec.start();
+    } catch {
+      setListening(false);
+    }
   }
 
   return (
@@ -111,7 +146,7 @@ export function Composer({
       <form onSubmit={submit} className="flex items-end gap-2 px-3 pb-2 pt-1">
         <button
           type="button"
-          onClick={voice}
+          onClick={() => void voice()}
           className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${
             listening ? "bg-[#ff453a] text-white" : "bg-[#2c2c2e] text-white"
           }`}
