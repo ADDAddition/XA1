@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import type { ChatStarter } from "@/lib/starters";
 import type { Message } from "@/lib/types";
 
@@ -14,6 +15,12 @@ export function MessageList({
   starters?: ChatStarter[];
   onStarter?: (text: string) => void;
 }) {
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages]);
+
   if (messages.length === 0) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-8 py-16 text-center">
@@ -75,10 +82,14 @@ export function MessageList({
                   {message.queued.map((item) => item.label).join(" · ")}
                 </div>
               ) : null}
+              {!mine && message.model ? (
+                <div className="mt-1 text-[11px] text-white/35">{message.model}</div>
+              ) : null}
             </div>
           </div>
         );
       })}
+      <div ref={endRef} />
     </div>
   );
 }

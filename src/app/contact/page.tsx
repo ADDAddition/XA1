@@ -9,17 +9,44 @@ import { t } from "@/lib/i18n";
 export default function ContactPage() {
   const { locale } = useLocale();
   const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const fr = locale === "fr";
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (sending) return;
+    setSending(true);
+    setError(null);
     const form = new FormData(event.currentTarget);
-    const name = String(form.get("name") ?? "");
-    const email = String(form.get("email") ?? "");
-    const subject = String(form.get("subject") ?? "");
-    const message = String(form.get("message") ?? "");
-    const body = encodeURIComponent(`${message}\n\n— ${name} <${email}>`);
-    window.location.href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${body}`;
-    setSent(true);
+    const payload = {
+      name: String(form.get("name") ?? "").trim(),
+      email: String(form.get("email") ?? "").trim(),
+      subject: String(form.get("subject") ?? "").trim(),
+      message: String(form.get("message") ?? "").trim(),
+      locale,
+    };
+
+    try {
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        const data = (await response.json().catch(() => ({}))) as { error?: string };
+        throw new Error(data.error || "submit failed");
+      }
+      setSent(true);
+    } catch {
+      setError(
+        fr
+          ? "Impossible d’envoyer le message pour le moment. Réessaie ou écris à support@xa1.ai."
+          : "Unable to send your message right now. Please try again or email support@xa1.ai.",
+      );
+    } finally {
+      setSending(false);
+    }
   }
 
   return (
@@ -34,7 +61,7 @@ export default function ContactPage() {
           </a>
         </div>
         {sent ? (
-          <div className="rounded-3xl border border-white/10 p-8 text-white/70">{t(locale, "sent")}</div>
+          <div className="rounded-3xl border border-white/10 p-8 text-white/80">{t(locale, "sent")}</div>
         ) : (
           <form onSubmit={onSubmit} className="space-y-4 rounded-3xl border border-white/10 p-6">
             <label className="block text-xs uppercase tracking-wide text-white/40">
@@ -71,11 +98,13 @@ export default function ContactPage() {
                 className="mt-1 w-full resize-none rounded-2xl border border-white/10 bg-black px-4 py-3 text-sm text-white"
               />
             </label>
+            {error ? <p className="text-sm text-[#ff453a]">{error}</p> : null}
             <button
               type="submit"
-              className="w-full rounded-full bg-white py-3 text-sm font-semibold text-black"
+              disabled={sending}
+              className="w-full rounded-full bg-white py-3 text-sm font-semibold text-black disabled:opacity-50"
             >
-              {t(locale, "send")}
+              {sending ? (fr ? "Envoi…" : "Sending…") : t(locale, "send")}
             </button>
           </form>
         )}

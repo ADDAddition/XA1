@@ -5,6 +5,9 @@ const TABLE_TRIGGER =
   /\b(tableaux?|tables?|tableur|spreadsheet|sheets?|grille|csv|colonnes?|rows?|cells?|cellule)\b/i;
 
 export function isTableRequest(text: string): boolean {
+  if (/\b(analyse|analyze|r[eé]sume|summarize|lis|read|explique|explain)\b.{0,30}\b(fichier|file)\b/i.test(text)) {
+    return false;
+  }
   return TABLE_TRIGGER.test(text) || /\|.+\|/.test(text);
 }
 

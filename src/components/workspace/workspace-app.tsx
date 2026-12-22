@@ -189,14 +189,31 @@ export function WorkspaceApp() {
                 <p className="mt-4 text-sm text-white/40">{copy("emptyFiles")}</p>
               ) : (
                 state.files.map((file) => (
-                  <pre
+                  <div
                     key={`${file.name}-${file.at}`}
-                    className="mt-3 overflow-auto rounded-2xl bg-[#1c1c1e] p-3 text-[12px] text-white/55"
+                    className="mt-3 rounded-2xl bg-[#1c1c1e] p-3"
                   >
-                    {file.name}
-                    {"\n"}
-                    {file.body.slice(0, 400)}
-                  </pre>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-[13px] font-medium text-white">{file.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFilesOpen(false);
+                          void send(
+                            fr
+                              ? `Analyse le fichier « ${file.name} » et résume les points clés.`
+                              : `Analyze the file “${file.name}” and summarize the key points.`,
+                          );
+                        }}
+                        className="shrink-0 rounded-full bg-[#0a84ff] px-3 py-1 text-[12px] font-semibold text-white"
+                      >
+                        {fr ? "Analyser avec l’IA" : "Analyze with AI"}
+                      </button>
+                    </div>
+                    <pre className="mt-2 overflow-auto text-[12px] text-white/55">
+                      {file.body.slice(0, 400)}
+                    </pre>
+                  </div>
                 ))
               )}
             </div>

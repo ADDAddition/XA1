@@ -17,8 +17,13 @@ export function resolveIosIntent(raw: string): IosIntent | null {
   const low = text.toLowerCase();
   const enc = encodeURIComponent;
 
-  if (/\b(itin[eé]raire|maps|plans|direction|navigate|aller (a|à|vers)|route vers|go to|ou est|où est)\b/i.test(text)) {
-    const query = after(text, /^.*?\b(vers|to|à|a|est)\s+/i);
+  if (
+    /\b(itin[eé]raire|apple maps|direction vers|directions to|navigate to|aller (a|à|vers)|route vers|go to)\b/i.test(
+      text,
+    ) ||
+    /\b(ouvre|open)\s+(maps|plans)\b/i.test(low)
+  ) {
+    const query = after(text, /^.*?\b(vers|to|à|a|est|maps|plans)\s+/i);
     return {
       app: "Maps",
       text: `Open Maps for ${query}`,
@@ -27,7 +32,7 @@ export function resolveIosIntent(raw: string): IosIntent | null {
     };
   }
 
-  if (/\bwhatsapp\b/i.test(low)) {
+  if (/^(ouvre|open|envoie|send)?\s*whatsapp\b/i.test(low)) {
     const body = after(text, /^.*?\bwhatsapp\b[\s:,-]*/i);
     return {
       app: "WhatsApp",
@@ -69,7 +74,7 @@ export function resolveIosIntent(raw: string): IosIntent | null {
     };
   }
 
-  if (/\b(m[eé]t[eé]o|weather)\b/i.test(low)) {
+  if (/\b(ouvre|open)\s+(m[eé]t[eé]o|weather)\b/i.test(low)) {
     const place = after(text, /^.*?\b(m[eé]t[eé]o|weather)\b\s*(à|a|to|in)?\s*/i);
     return {
       app: "Weather",
@@ -79,7 +84,7 @@ export function resolveIosIntent(raw: string): IosIntent | null {
     };
   }
 
-  if (/\byoutube\b/i.test(low)) {
+  if (/\b(ouvre|open|cherche sur|search)\s+youtube\b/i.test(low)) {
     const query = after(text, /^.*?\byoutube\b\s*/i);
     return {
       app: "YouTube",
@@ -89,8 +94,8 @@ export function resolveIosIntent(raw: string): IosIntent | null {
     };
   }
 
-  if (/\b(musique|music|écoute|play)\b/i.test(low)) {
-    const query = after(text, /^.*?\b(musique|music|écoute|play)\b\s*/i);
+  if (/\b(ouvre|open|joue|play)\s+(la\s+)?(musique|music|apple music)\b/i.test(low)) {
+    const query = after(text, /^.*?\b(musique|music)\b\s*/i);
     return {
       app: "Music",
       text: `Search Apple Music for ${query}`,
@@ -99,7 +104,7 @@ export function resolveIosIntent(raw: string): IosIntent | null {
     };
   }
 
-  if (/\b(rappelle|rappel|remind)\b/i.test(low)) {
+  if (/\b(ouvre|open)\s+(rappels?|reminders?)\b/i.test(low)) {
     return {
       app: "Reminders",
       text: "Open Reminders",
@@ -108,7 +113,7 @@ export function resolveIosIntent(raw: string): IosIntent | null {
     };
   }
 
-  if (/\b(calendrier|agenda|calendar|rdv)\b/i.test(low)) {
+  if (/\b(ouvre|open)\s+(le\s+)?(calendrier|agenda|calendar)\b/i.test(low)) {
     return {
       app: "Calendar",
       text: "Open Calendar",
@@ -117,7 +122,7 @@ export function resolveIosIntent(raw: string): IosIntent | null {
     };
   }
 
-  if (/\bphotos?\b/i.test(low)) {
+  if (/\b(ouvre|open)\s+(l['’]app\s+)?photos?\b/i.test(low)) {
     return {
       app: "Photos",
       text: "Open Photos",
@@ -126,8 +131,8 @@ export function resolveIosIntent(raw: string): IosIntent | null {
     };
   }
 
-  if (/\b(app store|installe)\b/i.test(low)) {
-    const query = after(text, /^.*?\b(app store|installe)\b\s*/i);
+  if (/\b(ouvre|open|cherche sur)\s+app store\b/i.test(low)) {
+    const query = after(text, /^.*?\bapp store\b\s*/i);
     return {
       app: "App Store",
       text: `Search the App Store for ${query}`,
@@ -136,7 +141,7 @@ export function resolveIosIntent(raw: string): IosIntent | null {
     };
   }
 
-  if (/\bnotes?\b/i.test(low)) {
+  if (/\b(ouvre|open)\s+notes?\b/i.test(low)) {
     return {
       app: "Notes",
       text: "Open Notes",
@@ -145,7 +150,7 @@ export function resolveIosIntent(raw: string): IosIntent | null {
     };
   }
 
-  if (/\b(contacts?|carnet)\b/i.test(low)) {
+  if (/\b(ouvre|open)\s+(contacts?|carnet)\b/i.test(low)) {
     return {
       app: "Contacts",
       text: "Open Contacts",
@@ -154,7 +159,7 @@ export function resolveIosIntent(raw: string): IosIntent | null {
     };
   }
 
-  if (/\b(raccourci xa1|run shortcut|lance le raccourci|execute(?:r)? (?:le )?raccourci)\b/i.test(low)) {
+  if (/\b(raccourci xa1|raccourci sandbox xa1|run shortcut|lance le raccourci|execute(?:r)? (?:le )?raccourci)\b/i.test(low)) {
     return {
       app: "Shortcuts",
       text: "Run the XA1 shortcut",
@@ -172,8 +177,8 @@ export function resolveIosIntent(raw: string): IosIntent | null {
     };
   }
 
-  if (/\b(safari|cherche sur le web|google|search the web)\b/i.test(low)) {
-    const query = after(text, /^.*?\b(safari|web|google|cherche|search)\b\s*(sur|on|for)?\s*/i);
+  if (/\b(ouvre safari|open safari|cherche sur le web|search the web)\b/i.test(low)) {
+    const query = after(text, /^.*?\b(safari|web|cherche|search)\b\s*(sur|on|for)?\s*/i);
     return {
       app: "Safari",
       text: `Search the web for ${query}`,
@@ -191,7 +196,7 @@ export function resolveIosIntent(raw: string): IosIntent | null {
     };
   }
 
-  if (/\b(r[eé]glages|settings)\b/i.test(low)) {
+  if (/\b(ouvre|open)\s+(les\s+)?(r[eé]glages|settings)\b/i.test(low)) {
     return {
       app: "Settings",
       text: "Open Settings",

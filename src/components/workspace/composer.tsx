@@ -14,6 +14,43 @@ type ComposerProps = {
   onToggleLive: () => void;
 };
 
+function readImageAsDataUrl(file: File, maxDim = 1024): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("read failed"));
+    reader.onload = () => {
+      const rawUrl = String(reader.result ?? "");
+      if (!rawUrl.startsWith("data:image/")) {
+        resolve(rawUrl);
+        return;
+      }
+      const img = new Image();
+      img.onerror = () => resolve(rawUrl);
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+        const width = Math.max(1, Math.round((img.width || 1) * scale));
+        const height = Math.max(1, Math.round((img.height || 1) * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(rawUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        try {
+          resolve(canvas.toDataURL("image/jpeg", 0.82));
+        } catch {
+          resolve(rawUrl);
+        }
+      };
+      img.src = rawUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export function Composer({
   locale,
   onSend,
@@ -52,7 +89,7 @@ export function Composer({
   }
 
   return (
-    <div className="border-t border-white/8 bg-black/88 backdrop-blur-2xl">
+    <div className="shrink-0 border-t border-white/8 bg-black/88 backdrop-blur-2xl">
       <div className="flex gap-2 overflow-x-auto px-3 pb-1 pt-2 no-scrollbar">
         <button
           type="button"
@@ -100,15 +137,20 @@ export function Composer({
           ref={cameraRef}
           type="file"
           accept="image/*"
-          capture="environment"
           className="hidden"
-          onChange={(event) => {
+          onChange={async (event) => {
             const file = event.target.files?.[0];
-            if (!file) return;
-            const url = URL.createObjectURL(file);
-            onSend(fr ? "Photo jointe." : "Photo attached.", { kind: "image", url });
-            onPhoto?.();
             event.target.value = "";
+            if (!file) return;
+            try {
+              const dataUrl = await readImageAsDataUrl(file);
+              const caption = text.trim() || (fr ? "Analyse cette photo." : "Analyze this photo.");
+              onSend(caption, { kind: "image", url: dataUrl });
+              setText("");
+              onPhoto?.();
+            } catch {
+              // ignore unreadable file
+            }
           }}
         />
         <button
@@ -124,10 +166,10 @@ export function Composer({
 
 function MicIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
-      <path d="M6 11a6 6 0 0 0 12 0" stroke="currentColor" strokeWidth="2" />
-      <path d="M12 17v4" stroke="currentColor" strokeWidth="2" />
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <rect x="9" y="3" width="6" height="12" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0" />
+      <path d="M12 18v3" />
     </svg>
   );
 }

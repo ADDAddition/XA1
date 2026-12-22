@@ -110,7 +110,7 @@ describe("runLocalAgent", () => {
     expect(result.tools?.some((tool) => tool.kind === "edit_table")).toBe(true);
   });
 
-  it("lets chef run research instead of handing you the job", () => {
+  it("delegates research to real AI instead of hijacking to google.com", () => {
     const result = runLocalAgent({
       text: "search sources on iPhone Shortcuts automation",
       bots,
@@ -118,8 +118,30 @@ describe("runLocalAgent", () => {
       locale: "en",
     });
     expect(result.delegatedTo).toBe("research");
-    expect(result.autoOpen).toBe(true);
-    expect(result.openUrl).toContain("google.com");
+    expect(result.needsAi).toBe(true);
+    expect(result.autoOpen).toBeUndefined();
+  });
+
+  it("routes free-form questions to real AI without launching shortcuts", () => {
+    const result = runLocalAgent({
+      text: "Explique-moi la photosynthèse en deux phrases",
+      bots,
+      locale: "fr",
+    });
+    expect(result.needsAi).toBe(true);
+    expect(result.openUrl).toBeUndefined();
+    expect(result.autoOpen).toBeUndefined();
+  });
+
+  it("routes attached photos to Vision AI instead of image generation", () => {
+    const result = runLocalAgent({
+      text: "Photo jointe.",
+      bots,
+      locale: "fr",
+      media: { kind: "image", url: "data:image/jpeg;base64,/9j/4AAQ" },
+    });
+    expect(result.needsAi).toBe(true);
+    expect(result.media).toBeUndefined();
   });
 
   it("chat leads with the team and opens Maps", () => {

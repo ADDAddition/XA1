@@ -98,6 +98,7 @@ function applyLocal(
   current: WorkspaceState,
   userMessage: Message,
   local: AgentResult,
+  botMessageId: string,
   botId?: BotId,
 ): WorkspaceState {
   const replyText = local.reply;
@@ -108,7 +109,7 @@ function applyLocal(
       : [created, ...current.sheets]
     : current.sheets;
   const botMessage: Message = {
-    id: createId("m"),
+    id: botMessageId,
     role: "bot",
     text: replyText,
     at: Date.now(),
@@ -121,13 +122,6 @@ function applyLocal(
     queued: local.queued,
   };
   const job: Job | null = local.job ? { ...local.job, id: createId("j"), at: Date.now() } : null;
-  const file = job
-    ? {
-        name: `${local.botId}-${Date.now()}.txt`,
-        body: `${userMessage.text}\n\n${replyText}`,
-        at: Date.now(),
-      }
-    : null;
   const rdpFile = local.desk
     ? { name: `xa1-${local.desk.code}.rdp`, body: local.desk.rdp, at: Date.now() }
     : null;
@@ -138,45 +132,87 @@ function applyLocal(
     chat: [...current.chat, botMessage],
     jobs: job ? [job, ...current.jobs].slice(0, 40) : current.jobs,
     desks: local.desk ? [local.desk, ...current.desks].slice(0, 20) : current.desks,
+    sheets: nextSheet.slice(0, 20),
     files: [
       ...(rdpFile ? [rdpFile] : []),
-      ...(file ? [file] : []),
       ...(local.file ? [local.file] : []),
       ...current.files,
     ].slice(0, 30),
-    sheets: nextSheet.slice(0, 20),
-    queue: enqueueActions(current.queue, local.queued ?? []),
     memory: remembered,
+    queue: enqueueActions(current.queue, local.queued ?? []),
     bots: current.bots.map((bot) => {
       if (bot.id === local.botId || bot.id === (botId ?? local.botId)) {
         return {
           ...bot,
-          log: [...bot.log, userMessage, botMessage],
-          last: replyText.slice(0, 140),
+          last: replyText,
           lastAt: Date.now(),
+          log: [...bot.log, userMessage, botMessage].slice(-30),
         };
       }
       if (local.delegatedTo && bot.id === local.delegatedTo) {
         return {
           ...bot,
-          last: userMessage.text,
+          last: replyText,
           lastAt: Date.now(),
           log: [
             ...bot.log,
             {
               id: createId("m"),
-              role: "system",
+              role: "user" as const,
               text:
                 current.locale === "fr"
-                  ? `${botDisplayName(current.bots[0], "fr")} a passé le job. J’agis.`
-                  : `${botDisplayName(current.bots[0], "en")} handed this off. I’m acting.`,
+                  ? `[Délégué par Chef] ${userMessage.text}`
+                  : `[Delegated by Chief] ${userMessage.text}`,
               at: Date.now(),
             },
-          ],
+            botMessage,
+          ].slice(-30),
         };
       }
       return bot;
     }),
+  };
+}
+
+function updateBotReply(
+  current: WorkspaceState,
+  botMessageId: string,
+  patch: {
+    text: string;
+    model?: string;
+    openUrl?: string | null;
+    openLabel?: string;
+    media?: Message["media"] | null;
+  },
+): WorkspaceState {
+  const apply = (message: Message): Message =>
+    message.id === botMessageId
+      ? {
+          ...message,
+          text: patch.text,
+          model: patch.model ?? message.model,
+          openUrl: patch.openUrl ?? message.openUrl,
+          openLabel: patch.openLabel ?? message.openLabel,
+          media: patch.media ?? message.media,
+        }
+      : message;
+
+  return {
+    ...current,
+    chat: current.chat.map(apply),
+    bots: current.bots.map((bot) => {
+      const has = bot.log.some((m) => m.id === botMessageId);
+      if (!has) return bot;
+      return {
+        ...bot,
+        last: patch.text,
+        lastAt: Date.now(),
+        log: bot.log.map(apply),
+      };
+    }),
+    jobs: current.jobs.map((job, idx) =>
+      idx === 0 && job.status === "working" ? { ...job, status: "done" } : job,
+    ),
   };
 }
 
@@ -189,17 +225,33 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   stateRef.current = state;
 
   useEffect(() => {
-    const nextLocale = readLocale();
-    setLocaleState(nextLocale);
-    setState(loadState(nextLocale));
-    setOllamaState(readOllama());
+    const initialLocale = readLocale();
+    setLocaleState(initialLocale);
+    setState(loadState(initialLocale));
     setReady(true);
   }, []);
 
   useEffect(() => {
     if (!ready) return;
-    window.localStorage.setItem(STORAGE_KEYS.state, JSON.stringify(state));
-    window.localStorage.setItem(STORAGE_KEYS.locale, locale);
+    try {
+      // Avoid blowing up localStorage quota with huge base64 images
+      const serializable: WorkspaceState = {
+        ...state,
+        chat: state.chat.slice(-60).map((m) =>
+          m.media?.url?.startsWith("data:") ? { ...m, media: undefined } : m,
+        ),
+        bots: state.bots.map((b) => ({
+          ...b,
+          log: b.log.slice(-30).map((m) =>
+            m.media?.url?.startsWith("data:") ? { ...m, media: undefined } : m,
+          ),
+        })),
+      };
+      window.localStorage.setItem(STORAGE_KEYS.state, JSON.stringify(serializable));
+      window.localStorage.setItem(STORAGE_KEYS.locale, locale);
+    } catch {
+      // ignore quota errors
+    }
   }, [ready, state, locale]);
 
   const firing = useRef(false);
@@ -251,59 +303,118 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       const trimmed = text.trim();
       if (!trimmed && !media) return;
 
+      const snapshot = stateRef.current;
+      const activeLocale = snapshot.locale || locale;
       const userMessage: Message = {
         id: createId("m"),
         role: "user",
-        text: trimmed || (media ? "photo" : ""),
+        text: trimmed || (media ? (activeLocale === "fr" ? "Analyse cette photo." : "Analyze this photo.") : ""),
         at: Date.now(),
         media,
       };
 
-      let opened: string | undefined;
-      let localAction = false;
+      const botMessageId = createId("m");
+      const local = runLocalAgent({
+        text: userMessage.text,
+        bots: snapshot.bots,
+        activeBotId: botId,
+        locale: activeLocale,
+        sheets: snapshot.sheets,
+        media,
+      });
+
+      const opened = local.autoOpen ? local.openUrl : undefined;
+      const localAction = Boolean(!local.needsAi && (local.autoOpen || local.sheet || local.desk || local.media));
 
       setState((current) => {
         const withUser = { ...current, chat: [...current.chat, userMessage] };
-        const local = runLocalAgent({
-          text: userMessage.text,
-          bots: withUser.bots,
-          activeBotId: botId,
-          locale: withUser.locale,
-          sheets: withUser.sheets,
-        });
-        opened = local.autoOpen ? local.openUrl : undefined;
-        localAction = Boolean(local.autoOpen || local.sheet || local.desk || local.media);
-        return applyLocal(withUser, userMessage, local, botId);
+        return applyLocal(withUser, userMessage, local, botMessageId, botId);
       });
 
       if (opened) {
         window.setTimeout(() => {
-          window.location.href = opened as string;
+          window.location.href = opened;
         }, 120);
       }
 
-      if (shouldAskOllama(localAction, ollama)) {
-        const reply = await askOllama({
+      if (!local.needsAi) return;
+
+      // Optional local Ollama when user explicitly armed it (text only)
+      if (!media && shouldAskOllama(localAction, ollama)) {
+        const ollamaReply = await askOllama({
           config: ollama,
           prompt: userMessage.text,
-          locale,
-          memory: state.memory,
+          locale: activeLocale,
+          memory: snapshot.memory,
         });
-        if (reply) {
-          setState((current) => {
-            const last = [...current.chat].reverse().find((message) => message.role === "bot");
-            if (!last) return current;
-            return {
-              ...current,
-              chat: current.chat.map((message) =>
-                message.id === last.id ? { ...message, text: reply, model: ollama.model } : message,
-              ),
-            };
-          });
+        if (ollamaReply) {
+          setState((current) =>
+            updateBotReply(current, botMessageId, { text: ollamaReply, model: ollama.model }),
+          );
+          return;
         }
       }
+
+      // Real cloud AI agent (/api/agent)
+      const history = snapshot.chat
+        .slice(-10)
+        .filter((m) => m.role === "user" || m.role === "bot")
+        .map((m) => ({
+          role: m.role === "user" ? "user" : "assistant",
+          content: m.text,
+        }));
+
+      try {
+        const response = await fetch("/api/agent", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            prompt: userMessage.text,
+            history,
+            locale: activeLocale,
+            botId: botId ?? local.botId,
+            memory: snapshot.memory.slice(0, 10).map((m) => m.text),
+            files: snapshot.files.slice(0, 4).map((f) => ({ name: f.name, body: f.body })),
+            image: media?.kind === "image" && media.url.startsWith("data:image/") ? media.url : undefined,
+          }),
+        });
+
+        const data = (await response.json().catch(() => ({}))) as {
+          reply?: string;
+          model?: string;
+          open?: string | null;
+          media?: Message["media"] | null;
+          error?: string;
+        };
+
+        const replyText =
+          (data.reply && data.reply.trim()) ||
+          (activeLocale === "fr"
+            ? "Je n’ai pas reçu de réponse du serveur IA. Réessaie."
+            : "No reply received from the AI server. Please try again.");
+
+        setState((current) =>
+          updateBotReply(current, botMessageId, {
+            text: replyText,
+            model: data.model || "XA1 AI",
+            openUrl: data.open ?? null,
+            openLabel: data.open ? (activeLocale === "fr" ? "Ouvrir" : "Open") : undefined,
+            media: data.media ?? null,
+          }),
+        );
+      } catch {
+        setState((current) =>
+          updateBotReply(current, botMessageId, {
+            text:
+              activeLocale === "fr"
+                ? "Erreur réseau vers l’agent IA. Vérifie ta connexion et réessaie."
+                : "Network error reaching the AI agent. Check your connection and try again.",
+            model: "XA1",
+          }),
+        );
+      }
     },
-    [locale, ollama, state.memory],
+    [locale, ollama],
   );
 
   const setJobStatus = useCallback((id: string, status: JobStatus) => {

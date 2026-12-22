@@ -1,11 +1,11 @@
 import { botDisplayName, routeBot } from "./bots";
 import { createId } from "./id";
-import { detectLocaleFromText, resolveIosIntents, buildXa1ShortcutUrl } from "./ios-intents";
+import { detectLocaleFromText, resolveIosIntents } from "./ios-intents";
 import { extractMediaPrompt, imageUrl, isMediaRequest, videoUrl } from "./media";
 import { modelOfTheDay } from "./models";
 import { createDeskSession, describeDesk, isRdpRequest } from "./rdp";
 import { applyTablePatch, parseTableCommand, sheetToMarkdown } from "./tables";
-import type { AgentResult, AgentTool, Bot, BotId, Locale, Sheet } from "./types";
+import type { AgentResult, AgentTool, Bot, BotId, Locale, MessageMedia, Sheet } from "./types";
 
 export { createId } from "./id";
 
@@ -14,7 +14,7 @@ function localeOf(text: string, fallback: Locale): Locale {
   if (/[àâçéèêëîïôùûüÿœ]/.test(text) || /\b(ouvre|envoie|cherche|équipe|tableau)\b/i.test(text)) {
     return "fr";
   }
-  if (/\b(the|please|draft|open|find|schedule|table)\b/i.test(text) && !/[àâçéèêëîïôùûüÿ]/.test(text)) {
+  if (/\b(the|please|draft|open|find|schedule|table)\b/i.test(text) && !/[àâçéèêëîïôùûüÿœ]/.test(text)) {
     return "en";
   }
   return detected === "fr" ? "fr" : fallback;
@@ -86,22 +86,34 @@ export function runLocalAgent(input: {
   activeBotId?: BotId;
   locale: Locale;
   sheets?: Sheet[];
+  media?: MessageMedia;
 }): AgentResult {
   const text = input.text.trim();
   const locale = localeOf(text, input.locale);
-  const routed = routeBot(text);
-  if (!input.activeBotId && routed !== "chef") {
-    const result = runLocalAgent({ ...input, activeBotId: routed });
+  const fr = locale === "fr";
+  const model = modelOfTheDay().label;
+
+  // Attached photo -> always analyze with real Vision AI, never generate an image or launch iOS shortcuts
+  if (input.media?.kind === "image") {
+    const botId = input.activeBotId ?? "chef";
+    const bot = botById(input.bots, botId);
     return {
-      ...result,
-      delegatedTo: routed,
-      reply: leadReply(input.bots, routed, result.reply, locale),
+      reply: fr ? "Analyse de la photo en cours…" : "Analyzing your photo…",
+      botId,
+      model,
+      needsAi: true,
+      job: {
+        bot: botDisplayName(bot, locale),
+        botId,
+        task: text || (fr ? "Analyse d’image" : "Image analysis"),
+        status: "working",
+      },
     };
   }
-  const fr = locale === "fr";
+
+  const routed = routeBot(text);
   const botId = input.activeBotId ?? routed;
   const bot = botById(input.bots, botId);
-  const model = modelOfTheDay().label;
 
   if (isRdpRequest(text)) {
     const desk = createDeskSession({ text, createdBy: "agent" });
@@ -180,7 +192,7 @@ export function runLocalAgent(input: {
           ? `Clip generated for “${prompt}”.`
           : `Image generated for “${prompt}”.`,
       botId: "writer",
-      model,
+      model: "Flux 1 Schnell",
       media: {
         kind: mediaKind,
         url: mediaKind === "video" ? videoUrl(prompt) : imageUrl(prompt),
@@ -200,16 +212,20 @@ export function runLocalAgent(input: {
   if (intents.length > 0) {
     const first = intents[0];
     const rest = intents.slice(1);
+    const targetBotId: BotId = bot.id === "comms" ? "comms" : "iphone";
+    const baseReply =
+      rest.length > 0
+        ? fr
+          ? `J’ouvre ${first.app}. Au retour, l’équipe ouvre ${rest.map((item) => item.app).join(", ")}.`
+          : `Opening ${first.app}. When you come back, the team opens ${rest.map((item) => item.app).join(", ")}.`
+        : fr
+          ? `${botDisplayName(botById(input.bots, targetBotId), "fr")} ouvre ${first.app} maintenant.`
+          : `${botDisplayName(botById(input.bots, targetBotId), "en")} is opening ${first.app} now.`;
+
     const result: AgentResult = {
-      reply:
-        rest.length > 0
-          ? fr
-            ? `J’ouvre ${first.app}. Au retour, l’équipe ouvre ${rest.map((item) => item.app).join(", ")}.`
-            : `Opening ${first.app}. When you come back, the team opens ${rest.map((item) => item.app).join(", ")}.`
-          : fr
-            ? `${botDisplayName(bot, "fr")} ouvre ${first.app} maintenant.`
-            : `${botDisplayName(bot, "en")} is opening ${first.app} now.`,
-      botId: bot.id === "comms" ? "comms" : "iphone",
+      reply: !input.activeBotId ? leadReply(input.bots, targetBotId, baseReply, locale) : baseReply,
+      botId: targetBotId,
+      delegatedTo: !input.activeBotId ? targetBotId : undefined,
       model,
       openUrl: first.url,
       openLabel: fr ? `Ouvrir ${first.app}` : `Open ${first.app}`,
@@ -221,8 +237,8 @@ export function runLocalAgent(input: {
         auto: true,
       })),
       job: {
-        bot: botDisplayName(bot, locale),
-        botId: bot.id === "comms" ? "comms" : "iphone",
+        bot: botDisplayName(botById(input.bots, targetBotId), locale),
+        botId: targetBotId,
         task: text,
         status: "done",
         result: first.url,
@@ -232,7 +248,8 @@ export function runLocalAgent(input: {
     return result;
   }
 
-  if (bot.id === "comms") {
+  // Explicit Comms direct action when user explicitly says email/sms in Comms tab
+  if (input.activeBotId === "comms" && /^(email|e-?mail|mail|courriel|sms|text|envoie|send)\b/i.test(text)) {
     const launch = commsLaunch(text);
     const result: AgentResult = {
       reply: fr
@@ -255,182 +272,18 @@ export function runLocalAgent(input: {
     return result;
   }
 
-  if (bot.id === "research") {
-    const query = encodeURIComponent(text);
-    const result: AgentResult = {
-      reply: fr
-        ? `Brief lancé pour « ${text} ». J’ouvre les sources.`
-        : `Brief started for “${text}”. Opening sources.`,
-      botId: "research",
-      model,
-      openUrl: `https://www.google.com/search?q=${query}`,
-      openLabel: fr ? "Ouvrir les sources" : "Open sources",
-      autoOpen: true,
-      job: {
-        bot: botDisplayName(bot, locale),
-        botId: "research",
-        task: text,
-        status: "working",
-      },
-    };
-    result.tools = toolsOf(result, fr);
-    return result;
-  }
-
-  if (bot.id === "writer") {
-    const result: AgentResult = {
-      reply: fr
-        ? `Version 1 :\n\n${text}\n\nDis le ton (plus court, plus chaud, plus cru) et je réécris.`
-        : `Version 1:\n\n${text}\n\nGive a tone (shorter, warmer, rawer) and I’ll rewrite.`,
-      botId: "writer",
-      model,
-      job: {
-        bot: botDisplayName(bot, locale),
-        botId: "writer",
-        task: text,
-        status: "done",
-      },
-    };
-    result.tools = toolsOf(result, fr);
-    return result;
-  }
-
-  if (bot.id === "planner") {
-    const result: AgentResult = {
-      reply: fr
-        ? `Plan du jour posé. J’ouvre Calendrier.`
-        : `Same-day plan set. Opening Calendar.`,
-      botId: "planner",
-      model,
-      openUrl: "calshow:",
-      openLabel: fr ? "Ouvrir Calendrier" : "Open Calendar",
-      autoOpen: true,
-      job: {
-        bot: botDisplayName(bot, locale),
-        botId: "planner",
-        task: text,
-        status: "done",
-      },
-    };
-    result.tools = toolsOf(result, fr);
-    return result;
-  }
-
-  if (bot.id === "money") {
-    const result: AgentResult = {
-      reply: fr
-        ? `Classé comme sortie. Ajoute le montant, je tiens la semaine. Tu peux aussi dire « tableau dépenses ».`
-        : `Filed as an outflow. Add the amount and I’ll keep the week. You can also say “expense table”.`,
-      botId: "money",
-      model,
-      memory: text,
-      job: {
-        bot: botDisplayName(bot, locale),
-        botId: "money",
-        task: text,
-        status: "done",
-      },
-    };
-    result.tools = toolsOf(result, fr);
-    return result;
-  }
-
-  if (bot.id === "sales") {
-    const launch = commsLaunch(text);
-    const result: AgentResult = {
-      reply: fr
-        ? `Ventes rédige l’approche et ouvre ${launch.app}. Comms mène l’envoi.`
-        : `Sales drafted outreach and is opening ${launch.app}. Comms leads the send.`,
-      botId: "sales",
-      model,
-      openUrl: launch.url,
-      openLabel: fr ? `Relancer ${launch.app}` : `Retry ${launch.app}`,
-      autoOpen: true,
-      delegatedTo: "comms",
-      job: {
-        bot: botDisplayName(bot, locale),
-        botId: "sales",
-        task: text,
-        status: "working",
-        result: launch.url,
-      },
-    };
-    result.tools = toolsOf(result, fr);
-    return result;
-  }
-
-  if (bot.id === "iphone") {
-    const shortcut = buildXa1ShortcutUrl(text);
-    const result: AgentResult = {
-      reply: fr
-        ? "Je lance le raccourci XA1 sur cet iPhone."
-        : "Running the XA1 shortcut on this iPhone.",
-      botId: "iphone",
-      model,
-      openUrl: shortcut,
-      openLabel: fr ? "Lancer XA1" : "Run XA1",
-      autoOpen: true,
-      job: {
-        bot: botDisplayName(bot, locale),
-        botId: "iphone",
-        task: text,
-        status: "working",
-        result: shortcut,
-      },
-    };
-    result.tools = toolsOf(result, fr);
-    return result;
-  }
-
-  if (input.activeBotId === "chef") {
-    const delegatedTo = routeBot(text);
-    if (delegatedTo !== "chef") {
-      const specialist = runLocalAgent({ ...input, activeBotId: delegatedTo });
-      return {
-        ...specialist,
-        delegatedTo,
-        reply: leadReply(input.bots, delegatedTo, specialist.reply, locale),
-      };
-    }
-  }
-
-  const greeting = /^(salut|hey|hello|hi|bonjour|coucou)\b/i.test(text) && text.length < 24;
-  if (greeting) {
-    const result: AgentResult = {
-      reply: fr
-        ? "L’équipe est prête. Dis l’action — sms, itinéraire, tableau — on l’ouvre."
-        : "The team is ready. Name the action — text, directions, table — we open it.",
-      botId: "chef",
-      model,
-      job: {
-        bot: botDisplayName(bot, locale),
-        botId: "chef",
-        task: text,
-        status: "done",
-      },
-    };
-    result.tools = toolsOf(result, fr);
-    return result;
-  }
-
-  const shortcut = buildXa1ShortcutUrl(text);
-  const result: AgentResult = {
-    reply: fr
-      ? `Chef lance le raccourci XA1 pour « ${text} ».`
-      : `Chief is running the XA1 shortcut for “${text}”.`,
-    botId: "chef",
+  // Default: send to real AI agent (/api/agent) — never fall back to broken shortcuts://
+  return {
+    reply: fr ? "Réflexion…" : "Thinking…",
+    botId,
+    delegatedTo: (!input.activeBotId || input.activeBotId === "chef") && routed !== "chef" ? routed : undefined,
     model,
-    openUrl: shortcut,
-    openLabel: fr ? "Relancer XA1" : "Retry XA1",
-    autoOpen: true,
+    needsAi: true,
     job: {
       bot: botDisplayName(bot, locale),
-      botId: "chef",
+      botId,
       task: text,
       status: "working",
-      result: shortcut,
     },
   };
-  result.tools = toolsOf(result, fr);
-  return result;
 }

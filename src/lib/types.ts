@@ -170,6 +170,7 @@ export type AgentResult = {
   media?: MessageMedia;
   model?: string;
   autoOpen?: boolean;
+  needsAi?: boolean;
   queued?: AgentTool[];
 };
 

@@ -1,6 +1,6 @@
-export const XA1_SHORTCUT_NAME = "XA1";
+export const XA1_SHORTCUT_NAME = "Sandbox XA1";
 
-export const XA1_SHORTCUT_RECIPE_FR = `Nom du raccourci : XA1
+export const XA1_SHORTCUT_RECIPE_FR = `Nom du raccourci : Sandbox XA1
 Reçoit : Texte
 
 1. Recevoir le texte (entrée du raccourci)
@@ -18,7 +18,7 @@ Reçoit : Texte
 Une page web ne peut pas piloter l’iPhone en silence.
 Ce raccourci, c’est le vrai contrôle : tu l’actives une fois, XA1 ouvre shortcuts://`;
 
-export const XA1_SHORTCUT_RECIPE_EN = `Shortcut name: XA1
+export const XA1_SHORTCUT_RECIPE_EN = `Shortcut name: Sandbox XA1
 Receives: Text
 
 1. Get the text (shortcut input)
