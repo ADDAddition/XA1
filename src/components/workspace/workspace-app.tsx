@@ -15,6 +15,7 @@ import { MessageList } from "./message-list";
 import { PendingBar } from "./pending-bar";
 import { PhonePane } from "./phone-pane";
 import { SkillsButton } from "./skills-panel";
+import { StarfieldCanvas } from "./starfield-canvas";
 import { SearchPanel } from "./search-panel";
 
 export function WorkspaceApp() {
@@ -138,10 +139,11 @@ export function WorkspaceApp() {
         </div>
       </header>
 
-      <div className="relative min-h-0 flex-1 overflow-hidden">
+      <div className="relative min-h-0 flex-1 overflow-hidden bg-black">
+        <StarfieldCanvas />
         <div
           ref={pagerRef}
-          className="pager no-scrollbar"
+          className="pager no-scrollbar relative z-10"
           onScroll={onPagerScroll}
         >
           <section className="pager-pane no-scrollbar">

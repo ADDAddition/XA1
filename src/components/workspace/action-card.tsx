@@ -76,7 +76,7 @@ export function ActionCard({
   }
 
   return (
-    <div className="mt-2.5 rounded-2xl border border-white/12 bg-black/55 p-3 text-left">
+    <div className="mt-2.5 rounded-2xl border border-white/12 bg-[#111113] p-3 text-left">
       <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-white/55">
         <span>⚡ Sandbox XA1 · {count}</span>
         {launched || queued ? (

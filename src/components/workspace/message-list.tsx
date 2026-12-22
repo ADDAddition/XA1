@@ -94,7 +94,7 @@ export function MessageList({
                       href={source.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="max-w-full truncate rounded-full border border-white/12 bg-black/40 px-2.5 py-1 text-[11px] text-[#64d2ff]"
+                      className="max-w-full truncate rounded-full border border-white/12 bg-[#111113] px-2.5 py-1 text-[11px] text-[#64d2ff]"
                     >
                       🌐 {source.title || source.url}
                     </a>
