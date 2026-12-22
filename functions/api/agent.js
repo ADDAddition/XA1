@@ -436,8 +436,45 @@ export async function onRequestPost(context) {
     );
   }
 
-  const extras = parseFinalExtras(finalText, !smallTalk);
-  const allActions = smallTalk ? [] : [...ctx.actions, ...extras.actions].slice(0, 25);
+  let extras = parseFinalExtras(finalText, !smallTalk);
+  let allActions = smallTalk ? [] : [...ctx.actions, ...extras.actions].slice(0, 25);
+
+  // Recovery: the model planned an iOS action (asks to open/launch/enable something) but the reply
+  // ended up empty or without any action. Recover the plan from its reasoning, otherwise ask once more.
+  const wantsAction =
+    !smallTalk &&
+    /\b(ouvre|ouvrir|lance|lancer|active|activer|d[ée]sactive|allume|mets|met|r[ée]gle|appelle|envoie|open|launch|enable|disable|turn on|turn off|set|call|send)\b/i.test(prompt);
+  if (wantsAction && allActions.length === 0) {
+    const fromReasoning = extractIosActionsFromText(reasoningParts.join("\n\n"), { allowActions: true, validSet: VALID_IOS_ACTIONS });
+    if (fromReasoning.actions.length > 0) {
+      allActions = fromReasoning.actions.slice(0, 25);
+    } else {
+      const retryMessages = [
+        ...messages,
+        { role: "assistant", content: String(finalText).slice(0, 1500) },
+        {
+          role: "user",
+          content:
+            "If the user asked for an action on their iOS device, call the tool now with exactly this format and nothing else:\nTOOL_CALLS_JSON:\n[{\"tool\":\"ios_actions\",\"args\":{\"steps\":[{\"action\":\"...\",\"params\":{}}]}}]",
+        },
+      ];
+      const retry = isDirect ? null : await callModelChain(context.env, selectModelChain({ mode, prompt, isToolTurn: true }), retryMessages);
+      if (retry?.text) {
+        const rc = parseToolCalls(retry.text);
+        const iosCalls = rc.calls.filter((c) => c.tool === "ios_actions");
+        if (iosCalls.length > 0) {
+          await Promise.all(iosCalls.map((c) => runToolCall(c, ctx)));
+        }
+        const re = parseFinalExtras(rc.cleaned || retry.text, true);
+        allActions = [...ctx.actions, ...re.actions].slice(0, 25);
+        if (retry.reasoning) reasoningParts.push(retry.reasoning);
+        if (!extras.reply || /^[\s\[\]{}(),.;:]*$/.test(extras.reply)) extras = { ...extras, reply: re.reply };
+      }
+    }
+    if (allActions.length > 0 && (!extras.reply || /^(Voici\.|Here you go\.)$/.test(extras.reply.trim()))) {
+      extras = { ...extras, reply: "" };
+    }
+  }
   if (!extras.reply || (allActions.length > 0 && /^[\s\[\]{}(),.;:]*$/.test(extras.reply))) {
     extras.reply =
       allActions.length > 0
