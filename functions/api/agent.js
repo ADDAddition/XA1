@@ -438,7 +438,7 @@ export async function onRequestPost(context) {
 
   const extras = parseFinalExtras(finalText, !smallTalk);
   const allActions = smallTalk ? [] : [...ctx.actions, ...extras.actions].slice(0, 25);
-  if (!extras.reply) {
+  if (!extras.reply || (allActions.length > 0 && /^[\s\[\]{}(),.;:]*$/.test(extras.reply))) {
     extras.reply =
       allActions.length > 0
         ? locale === "fr"

@@ -36,6 +36,17 @@ describe("iOS action JSON extraction (server)", () => {
     expect(smallTalk.cleaned).not.toContain("steps");
   });
 
+  it("removes leaked raw tool-call JSON and keeps ios_actions steps", () => {
+    const leak = extractIosActionsFromText('{\n"tool":"ios_actions",\n"args":\n}\n✅ Safari s’ouvre maintenant sur le site Google.', { validSet: VALID_IOS_ACTIONS });
+    expect(leak.cleaned).toBe("✅ Safari s’ouvre maintenant sur le site Google.");
+    const withSteps = extractIosActionsFromText('{"tool":"ios_actions","args":{"steps":[{"action":"open_url","params":{"url":"https://www.google.com"}}]}}\nSafari ouvert.', { validSet: VALID_IOS_ACTIONS });
+    expect(withSteps.actions).toEqual([{ action: "open_url", params: { url: "https://www.google.com" } }]);
+    expect(withSteps.cleaned).toBe("Safari ouvert.");
+    const onlyJson = extractIosActionsFromText('{\n  "version": 2,\n  "steps": [\n    { "action": "open_url", "params": { "url": "https://www.google.com" } }\n  ]\n}', { validSet: VALID_IOS_ACTIONS });
+    expect(onlyJson.actions).toHaveLength(1);
+    expect(onlyJson.cleaned).toBe("");
+  });
+
   it("detects French user messages", () => {
     expect(looksFrench("Ouvre Safari sur Google")).toBe(true);
     expect(looksFrench("Open Safari on Google")).toBe(false);
@@ -47,6 +58,11 @@ describe("iOS action JSON extraction (client safety net)", () => {
     const r = extractActionsBlock(FENCED);
     expect(r.actions).toEqual([{ action: "open_url", params: { url: "https://accounts.google.com/SignUp" } }]);
     expect(r.cleanText).toBe("Sure — I’ll open Safari on your iOS.");
+  });
+
+  it("removes leaked tool-call JSON on the client", () => {
+    const r = extractActionsBlock('{\n"tool":"ios_actions",\n"args":\n}\n✅ Safari s’ouvre maintenant sur le site Google.');
+    expect(r.cleanText).toBe("✅ Safari s’ouvre maintenant sur le site Google.");
   });
 
   it("still handles the legacy ACTIONS_JSON marker", () => {

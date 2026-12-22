@@ -319,8 +319,16 @@ export function extractActionsBlock(text: string): { cleanText: string; actions:
     } catch {
       continue;
     }
-    if (!looksLikeActionJson(parsed)) continue;
-    actions.push(...normalizeActionItems(parsed));
+    const rec = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
+    const toolKey = body.match(/^\{\s*"([a-z_]+)"\s*:/i)?.[1] || "";
+    const isToolJson =
+      Boolean(rec && typeof rec.tool === "string") ||
+      (Array.isArray(parsed) && parsed.length > 0 && parsed.every((it) => it && typeof it === "object" && typeof (it as Record<string, unknown>).tool === "string")) ||
+      toolKey === "ios_actions";
+    if (!looksLikeActionJson(parsed) && !isToolJson) continue;
+    if (looksLikeActionJson(parsed)) actions.push(...normalizeActionItems(parsed));
+    else if (rec && rec.tool === "ios_actions") actions.push(...normalizeActionItems(rec.args && typeof rec.args === "object" ? rec.args : rec));
+    else if (rec && rec.ios_actions && typeof rec.ios_actions === "object") actions.push(...normalizeActionItems(rec.ios_actions));
     ranges.push([fm.index, fm.index + fm[0].length]);
   }
 
@@ -331,6 +339,48 @@ export function extractActionsBlock(text: string): { cleanText: string; actions:
     const end = matchBalancedJson(source, i);
     if (end === -1) continue;
     const slice = source.slice(i, end);
+    if (ch === "{") {
+      const keyMatch = slice.match(/^\{\s*"([a-z_]+)"\s*:/i);
+      const key = keyMatch ? keyMatch[1] : "";
+      if (key === "ios_actions") {
+        let obj: Record<string, unknown> | null = null;
+        try {
+          obj = JSON.parse(slice) as Record<string, unknown>;
+        } catch {
+          obj = null;
+        }
+        if (obj && obj[key] && typeof obj[key] === "object") normalizeActionItems(obj[key]).forEach((a) => actions.push(a));
+        ranges.push([i, end]);
+        i = end - 1;
+        continue;
+      }
+    }
+    // Raw server tool-call JSON leaked into the reply: {"tool":"ios_actions","args":{...}} or [{"tool":...}]
+    if (/"tool"\s*:/.test(slice)) {
+      let parsedTool: unknown = null;
+      try {
+        parsedTool = JSON.parse(slice);
+      } catch {
+        parsedTool = undefined;
+      }
+      const toolItems =
+        parsedTool && typeof parsedTool === "object" && !Array.isArray(parsedTool) && typeof (parsedTool as Record<string, unknown>).tool === "string"
+          ? [parsedTool as Record<string, unknown>]
+          : Array.isArray(parsedTool) && parsedTool.length > 0 && parsedTool.every((x) => x && typeof x === "object" && typeof (x as Record<string, unknown>).tool === "string")
+            ? (parsedTool as Record<string, unknown>[])
+            : null;
+      if (toolItems || parsedTool === undefined) {
+        for (const it of toolItems ?? []) {
+          if (it.tool === "ios_actions") normalizeActionItems(it.args && typeof it.args === "object" ? it.args : it).forEach((a) => actions.push(a));
+        }
+        let s = i;
+        const lab = source.slice(0, i).match(/TOOL_CALLS?_JSON\s*:?\s*$/i);
+        if (lab) s = i - lab[0].length;
+        ranges.push([s, end]);
+        i = end - 1;
+        continue;
+      }
+    }
     if (!/"(steps|actions|action|kind)"\s*:/.test(slice)) continue;
     let parsed: unknown = null;
     try {
@@ -365,6 +415,18 @@ export function extractActionsBlock(text: string): { cleanText: string; actions:
     .replace(/```(?:json)?\s*```/g, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+  cleaned = cleaned
+    .replace(/^\s*\{\s*"tool"\s*:\s*"[^"]*"[\s\S]*?\n\s*\}(?=\s|$)/, "")
+    .replace(/^\s*\{\s*"ios_actions"\s*:[\s\S]*?\n\s*\}(?=\s|$)/, "")
+    .replace(/^\s*\{\s*"(?:version|steps)"\s*:[\s\S]*?\n\s*\}(?=\s|$)/, "")
+    .trim();
+  cleaned = cleaned
+    .split("\n")
+    .filter((line) => !/^\s*[\[\]{}(),;]+\s*$/.test(line))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  if (/^[\s\[\]{}(),.;:]*$/.test(cleaned)) cleaned = "";
   return { cleanText: cleaned, actions };
 }
 

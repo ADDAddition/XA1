@@ -2,6 +2,21 @@
 // Supported: "ACTIONS_JSON: {...}", fenced ```json blocks, raw {"version":2,"steps":[...]} objects,
 // arrays [{"action":...}], and steps shaped as {action, params} or {kind, args}.
 
+const KNOWN_TOOL_NAMES = new Set([
+  "ios_actions",
+  "web_search",
+  "web_fetch",
+  "weather",
+  "finance_rates",
+  "news_rss",
+  "compute",
+  "memory_save",
+  "memory_list",
+  "memory_delete",
+  "generate_image",
+  "create_file",
+]);
+
 function matchBalanced(text, start) {
   const open = text[start];
   const close = open === "{" ? "}" : "]";
@@ -97,8 +112,20 @@ export function extractIosActionsFromText(input, { allowActions = true, validSet
     } catch {
       continue;
     }
-    if (!looksLikeActionJson(parsed)) continue;
-    if (allowActions) actions.push(...normalizeSteps(parsed, validSet));
+    const toolKey = body.match(/^\{\s*"([a-z_]+)"\s*:/i)?.[1] || "";
+    const isToolJson =
+      (parsed && typeof parsed === "object" && !Array.isArray(parsed) && typeof parsed.tool === "string") ||
+      (Array.isArray(parsed) && parsed.length > 0 && parsed.every((it) => it && typeof it === "object" && typeof it.tool === "string")) ||
+      KNOWN_TOOL_NAMES.has(toolKey);
+    if (!looksLikeActionJson(parsed) && !isToolJson) continue;
+    if (allowActions) {
+      if (looksLikeActionJson(parsed)) actions.push(...normalizeSteps(parsed, validSet));
+      else if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && parsed.tool === "ios_actions") {
+        actions.push(...normalizeSteps(parsed.args && typeof parsed.args === "object" ? parsed.args : parsed, validSet));
+      } else if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && parsed.ios_actions && typeof parsed.ios_actions === "object") {
+        actions.push(...normalizeSteps(parsed.ios_actions, validSet));
+      }
+    }
     ranges.push([fm.index, fm.index + fm[0].length]);
   }
 
@@ -111,6 +138,71 @@ export function extractIosActionsFromText(input, { allowActions = true, validSet
     const end = matchBalanced(text, i);
     if (end === -1) continue;
     const slice = text.slice(i, end);
+    // Array of raw tool calls leaked into the final answer: [{"tool":"weather","args":{...}}]
+    if (ch === "[") {
+      let arr = null;
+      try {
+        arr = JSON.parse(slice);
+      } catch {
+        arr = null;
+      }
+      if (Array.isArray(arr) && arr.length > 0 && arr.every((it) => it && typeof it === "object" && typeof it.tool === "string")) {
+        if (allowActions) {
+          for (const it of arr) {
+            if (it.tool === "ios_actions") actions.push(...normalizeSteps(it.args && typeof it.args === "object" ? it.args : it, validSet));
+          }
+        }
+        let st = i;
+        const lab = text.slice(0, i).match(/TOOL_CALLS?_JSON\s*:?\s*$/i);
+        if (lab) st = i - lab[0].length;
+        ranges.push([st, end]);
+        i = end - 1;
+        continue;
+      }
+    }
+    // Tool-named JSON leaked into the final answer, e.g. {"ios_actions": {...}} or {"ios_actions":}
+    if (ch === "{") {
+      const keyMatch = slice.match(/^\{\s*"([a-z_]+)"\s*:/i);
+      const key = keyMatch ? keyMatch[1] : "";
+      if (key && KNOWN_TOOL_NAMES.has(key)) {
+        let obj = null;
+        try {
+          obj = JSON.parse(slice);
+        } catch {
+          obj = null;
+        }
+        if (obj && key === "ios_actions" && allowActions && obj[key] && typeof obj[key] === "object") {
+          actions.push(...normalizeSteps(obj[key], validSet));
+        }
+        ranges.push([i, end]);
+        i = end - 1;
+        continue;
+      }
+    }
+    // Raw server-tool call JSON leaked into the final answer, e.g. {"tool":"ios_actions","args":{...}}
+    if (ch === "{" && /"tool"\s*:/.test(slice)) {
+      let toolObj = null;
+      try {
+        toolObj = JSON.parse(slice);
+      } catch {
+        toolObj = null;
+      }
+      if (toolObj && typeof toolObj === "object" && typeof toolObj.tool === "string") {
+        if (toolObj.tool === "ios_actions" && allowActions) {
+          const args = toolObj.args && typeof toolObj.args === "object" ? toolObj.args : toolObj;
+          actions.push(...normalizeSteps(args, validSet));
+        }
+        ranges.push([i, end]);
+        i = end - 1;
+        continue;
+      }
+      if (!toolObj) {
+        // malformed tool JSON: drop it anyway
+        ranges.push([i, end]);
+        i = end - 1;
+        continue;
+      }
+    }
     if (!/"(steps|actions|action|kind)"\s*:/.test(slice)) {
       continue;
     }
@@ -144,12 +236,34 @@ export function extractIosActionsFromText(input, { allowActions = true, validSet
   }
   cleaned += text.slice(cursor);
 
+  // Drop truncated/unbalanced tool-call JSON fragments left at the start of a reply
+  cleaned = cleaned.replace(/^\s*\{\s*"tool"\s*:\s*"[^"]*"[\s\S]*?\n\s*\}(?=\s|$)/, "");
+  cleaned = cleaned.replace(/^\s*\{\s*"(?:ios_actions|web_search|weather|compute|finance_rates)"\s*:[\s\S]*?\n\s*\}(?=\s|$)/, "");
+  cleaned = cleaned.replace(/^\s*\{\s*"(?:version|steps)"\s*:[\s\S]*?\n\s*\}(?=\s|$)/, (m) => {
+    try {
+      JSON.parse(m);
+      return "";
+    } catch {
+      return "";
+    }
+  });
+
   // Remove leftover labels / empty fences
   cleaned = cleaned
     .replace(/^\s*(?:ACTIONS_JSON|IOS_ACTIONS)\s*:?\s*$/gim, "")
     .replace(/\x60\x60\x60(?:json)?\s*\x60\x60\x60/g, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+
+  if (ranges.length > 0) {
+    cleaned = cleaned
+      .split("\n")
+      .filter((line) => !/^\s*[\[\]{}(),;]+\s*$/.test(line))
+      .join("\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+    if (/^[\s\[\]{}(),.;:]*$/.test(cleaned)) cleaned = "";
+  }
 
   // Deduplicate identical consecutive steps
   const dedup = [];

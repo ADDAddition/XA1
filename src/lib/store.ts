@@ -514,8 +514,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           ...(Array.isArray(data.actions) ? data.actions : []),
           ...extractedFromReply.actions,
         ]);
+        const extractedText = extractedFromReply.cleanText;
+        const punctuationOnly = /^[\s\[\]{}(),.;:]*$/.test(extractedText);
         const cleanReply =
-          extractedFromReply.cleanText ||
+          (punctuationOnly ? "" : extractedText) ||
           (mergedActions.length > 0
             ? activeLocale === "fr"
               ? "C’est prêt : je lance l’action sur ton appareil iOS."
