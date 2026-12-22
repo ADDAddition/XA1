@@ -236,20 +236,63 @@ function sanitizeSteps(raw) {
   return out;
 }
 
-function parseExtras(reply) {
-  let text = String(reply || "");
-  let actions = [];
-  const actMatch = text.match(/ACTIONS_JSON\s*:?\s*(?:```(?:json)?\s*)?(\{[\s\S]*\}|\[[\s\S]*\])(?:\s*```)?/i);
-  if (actMatch) {
-    try {
-      const parsed = JSON.parse(actMatch[1]);
-      const steps = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.steps) ? parsed.steps : [];
-      actions = sanitizeSteps(steps);
-      text = text.replace(actMatch[0], "").trim();
-    } catch {
-      // ignore invalid JSON
+function extractJsonAt(str, startIdx) {
+  const open = str[startIdx];
+  const close = open === "{" ? "}" : "]";
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+  for (let i = startIdx; i < str.length; i++) {
+    const ch = str[i];
+    if (inStr) {
+      if (esc) { esc = false; continue; }
+      if (ch === "\\") { esc = true; continue; }
+      if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') { inStr = true; continue; }
+    if (ch === open) depth++;
+    else if (ch === close) {
+      depth--;
+      if (depth === 0) return { json: str.slice(startIdx, i + 1), end: i + 1 };
     }
   }
+  return null;
+}
+
+function parseActionsBlocks(raw) {
+  let text = String(raw || "");
+  let actions = [];
+  const marker = /ACTIONS_JSON\s*:?\s*(?:```(?:json)?\s*)?/gi;
+  const spans = [];
+  let m;
+  while ((m = marker.exec(text)) !== null) {
+    const after = m.index + m[0].length;
+    const ch = text[after];
+    if (ch !== "{" && ch !== "[") continue;
+    const found = extractJsonAt(text, after);
+    if (!found) continue;
+    let end = found.end;
+    const fence = text.slice(end).match(/^\s*```/);
+    if (fence) end += fence[0].length;
+    try {
+      const parsed = JSON.parse(found.json);
+      const steps = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.steps) ? parsed.steps : [];
+      const clean = sanitizeSteps(steps);
+      if (clean.length > 0) actions = clean;
+      spans.push([m.index, end]);
+    } catch {
+      // ignore malformed block
+    }
+  }
+  for (let i = spans.length - 1; i >= 0; i--) {
+    text = text.slice(0, spans[i][0]) + text.slice(spans[i][1]);
+  }
+  return { text: text.trim(), actions };
+}
+
+function parseExtras(reply) {
+  const { text, actions } = parseActionsBlocks(reply);
   const open = text.match(/^OPEN:\s*(.+)$/im)?.[1]?.trim() || null;
   const image = text.match(/^IMAGE:\s*(.+)$/im)?.[1]?.trim() || null;
   const cleaned = text
