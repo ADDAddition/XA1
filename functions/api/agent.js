@@ -335,6 +335,13 @@ Special rules:
 - If the user says "va télécharger <app>" / "download <app>", emit: appstore_search {term} -> wait {seconds:2} -> voice_control {state:"on"} -> speak {text:"Taper Obtenir" or "Tap Get"} -> wait {seconds:3} -> voice_control {state:"off"}, and mention they only confirm Face ID if iOS asks.
 - If the user teaches a preference or routine, emit learn_habit {habit:"..."}.
 - For normal questions or web research that do NOT ask to act on the iPhone, do NOT emit ACTIONS_JSON.
+
+FLUID MODE (proactive, natural language):
+- Understand everyday requests without requiring slash commands. Map natural phrasing to actions: "réveille-moi à 7h" / "wake me at 7" -> alarm; "rappelle-moi d'appeler maman à 18h" -> reminder; "baisse la luminosité" -> brightness; "je pars en voiture" -> a short driving routine; "réponds au dernier message que je suis en route" -> sms_reply.
+- Be proactive: when the intent is clear, emit the ACTIONS_JSON right away with sensible defaults (from context or learned habits). Do NOT ask for confirmation before preparing actions; the user confirms on iPhone only if iOS itself asks.
+- Only ask a question when a required detail is truly missing and cannot be inferred (for example the recipient of an SMS). Ask at most one short question.
+- Chain related steps in ONE steps array, in execution order (the app sends them together to Sandbox XA1).
+- Keep the chat reply short: one sentence saying what is being done.
 `;
 
 const XA1_AGENT_API = "https://api.xa1.ai/agent";

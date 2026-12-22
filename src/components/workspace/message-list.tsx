@@ -77,6 +77,8 @@ export function MessageList({
                 <ActionCard
                   steps={message.actions}
                   locale={locale}
+                  launched={message.launched}
+                  queued={message.bgQueued}
                   onSaveMacro={
                     ws
                       ? (name, steps) => ws.addMacro({ name, icon: "⚡", steps })

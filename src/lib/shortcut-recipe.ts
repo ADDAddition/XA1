@@ -31,7 +31,14 @@ MODE 2 — Siri / Bouton Action / Capture d'écran (Pont API 2-voies) :
 2. Obtenir le contenu de l'URL : https://xa1.ai/api/shortcut
    • Méthode : POST · JSON : { "prompt": Texte, "locale": "fr", "image": "data:image/jpeg;base64,..." (optionnel) }
 3. Lire à voix haute la clé "speak" de la réponse JSON.
-4. Exécuter chaque étape de la clé "actions" (même boucle que Mode 1).`;
+4. Exécuter chaque étape de la clé "actions" (même boucle que Mode 1).
+
+MODE 3 — File arrière-plan (Automatisation « Exécuter immédiatement ») :
+1. Déclencheur : Automatisation personnelle iOS réglée sur « Exécuter immédiatement ».
+2. Obtenir le contenu de l'URL : https://xa1.ai/api/queue?device=<ton identifiant> (affiché dans l'onglet Smartphone).
+3. Obtenir le dictionnaire depuis le contenu, puis la valeur « steps ».
+4. Répéter avec chaque élément dans « steps » : exécuter l'action comme au Mode 1.
+5. La file est dépilée à la lecture (vide = rien à faire).`;
 
 export const XA1_SHORTCUT_RECIPE_EN = `Shortcut name: Sandbox XA1 (Protocol v2)
 Receives: JSON Text (or direct launch via Siri / Action Button)
@@ -60,7 +67,14 @@ MODE 2 — Siri / Action Button / Screenshot (2-way API Bridge):
 2. Get Contents of URL: https://xa1.ai/api/shortcut
    • Method: POST · JSON: { "prompt": Text, "locale": "en", "image": "data:image/jpeg;base64,..." (optional) }
 3. Speak the "speak" field from the JSON response.
-4. Execute every step in the "actions" array (same loop as Mode 1).`;
+4. Execute every step in the "actions" array (same loop as Mode 1).
+
+MODE 3 — Background queue ("Run Immediately" automation):
+1. Trigger: an iOS Personal Automation set to "Run Immediately".
+2. Get Contents of URL: https://xa1.ai/api/queue?device=<your id> (shown in the Smartphone tab).
+3. Get Dictionary from contents, then the "steps" value.
+4. Repeat with Each item in "steps": run the action as in Mode 1.
+5. The queue is dequeued when read (empty = nothing to do).`;
 
 export function xa1ShortcutRecipe(locale: "en" | "fr"): string {
   return locale === "fr" ? XA1_SHORTCUT_RECIPE_FR : XA1_SHORTCUT_RECIPE_EN;

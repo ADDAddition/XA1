@@ -2,9 +2,9 @@ import type { Locale } from "./types";
 
 export const COPY = {
   en: {
-    metaTitle: "XA1 — free uncensored iPhone agent",
+    metaTitle: "XA1 — AI agent for iPhone",
     metaDescription:
-      "XA1 is Cursor for iPhone. A free uncensored agent that opens apps, edits tables, and acts on your phone. Today’s top model, every day.",
+      "XA1 is an AI agent for iPhone: multi-turn chat with Llama 4 Scout, web reading, vision, file analysis, image generation and 87 programmable iPhone actions through the Sandbox XA1 shortcut.",
     navHome: "Home",
     navAffiliate: "Affiliate",
     navFaq: "FAQ",
@@ -71,7 +71,7 @@ export const COPY = {
     reject: "No",
     alwaysOn: "Always on",
     shortcut: "Install iPhone shortcut",
-    shortcutRecipeTitle: "Or build the XA1 shortcut yourself",
+    shortcutRecipeTitle: "Or build the Sandbox XA1 shortcut yourself",
     copyRecipe: "Copy the steps",
     emptyChat: "Speak. The team acts on this iPhone.",
     pendingNext: "Team’s next action",
@@ -101,7 +101,7 @@ export const COPY = {
     deskRdpTitle: "Free decentralized desk",
   },
   fr: {
-    metaTitle: "XA1 — agent iPhone gratuit, sans censure",
+    metaTitle: "XA1 — agent IA pour iPhone",
     metaDescription:
       "XA1 c’est Cursor pour iPhone. Un agent gratuit, sans filtre, qui ouvre les apps, édite tes tableaux, et agit sur le téléphone. Le meilleur modèle du jour, chaque jour.",
     navHome: "Accueil",
@@ -170,7 +170,7 @@ export const COPY = {
     reject: "Non",
     alwaysOn: "Toujours on",
     shortcut: "Installer le raccourci iPhone",
-    shortcutRecipeTitle: "Ou construis le raccourci XA1 toi-même",
+    shortcutRecipeTitle: "Ou construis le raccourci Sandbox XA1 toi-même",
     copyRecipe: "Copier les étapes",
     emptyChat: "Parle. L’équipe agit sur cet iPhone.",
     pendingNext: "Prochaine action de l’équipe",

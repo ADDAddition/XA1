@@ -62,6 +62,10 @@ export type Message = {
   media?: MessageMedia;
   actions?: IosActionStep[];
   sources?: WebSource[];
+  /** Fluid mode auto-launched these actions on iPhone. */
+  launched?: boolean;
+  /** Steps were sent to the background queue (/api/queue). */
+  bgQueued?: boolean;
   sheetId?: string;
   queued?: AgentTool[];
 };
@@ -161,6 +165,8 @@ export type WorkspaceState = {
   queue: QueuedAction[];
   macros: Macro[];
   alwaysOn: boolean;
+  /** Fluid mode: auto-run Sandbox XA1 actions on iPhone right after the reply. Default on. */
+  fluidMode?: boolean;
   locale: Locale;
 };
 

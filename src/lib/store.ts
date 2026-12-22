@@ -12,9 +12,10 @@ import {
   type ReactNode,
 } from "react";
 import { runLocalAgent, createId } from "./agent";
+import { enqueueBackground } from "./bg-queue";
 import { createDefaultBots } from "./bots";
 import { STORAGE_KEYS } from "./constants";
-import { DEFAULT_MACROS, sanitizeActionSteps } from "./ios-actions";
+import { buildSandboxCallbackUrl, DEFAULT_MACROS, sanitizeActionSteps } from "./ios-actions";
 import { extractMemory, mergeMemory } from "./memory";
 import { askOllama, readOllama, shouldAskOllama, writeOllama } from "./ollama";
 import { enqueueActions, nextQueuedAction } from "./pending";
@@ -37,6 +38,15 @@ import type {
 } from "./types";
 import { assertNever } from "./types";
 
+
+export function isAppleMobile(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  if (/iPhone|iPad|iPod/i.test(ua)) return true;
+  // iPadOS desktop-class UA
+  return navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+}
+
 const WorkspaceContext = createContext<WorkspaceApi | null>(null);
 
 export type WorkspaceApi = {
@@ -51,6 +61,7 @@ export type WorkspaceApi = {
   patchSheet: (id: string, patch: TablePatch) => void;
   setJobStatus: (id: string, status: JobStatus) => void;
   toggleAlwaysOn: () => void;
+  toggleFluidMode: () => void;
   setOllama: (config: OllamaConfig) => void;
   addFile: (file: { name: string; body: string }) => void;
   addMacro: (macro: { name: string; icon?: string; steps: IosActionStep[] }) => void;
@@ -93,6 +104,7 @@ function emptyState(locale: Locale): WorkspaceState {
     queue: [],
     macros: [...DEFAULT_MACROS],
     alwaysOn: true,
+    fluidMode: true,
     locale,
   };
 }
@@ -419,7 +431,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         }, 120);
       }
 
-      if (!local.needsAi) return;
+      if (!local.needsAi) {
+        // Slash commands / local intents that produced Sandbox XA1 steps.
+        if (!opened) autoLaunchActions(botMessageId, local.actions);
+        return;
+      }
 
       if (!media && !local.forceWeb && shouldAskOllama(localAction, ollama)) {
         const ollamaReply = await askOllama({
@@ -488,6 +504,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             habits: Array.isArray(data.habits) ? data.habits : [],
           }),
         );
+        if (!data.open) autoLaunchActions(botMessageId, sanitizeActionSteps(data.actions));
       } catch {
         setState((current) =>
           updateBotReply(current, botMessageId, {
@@ -502,6 +519,46 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     },
     [locale, ollama],
   );
+
+  /**
+   * Fluid mode: right after a reply produced by a real user send, run all Sandbox XA1
+   * steps in one x-callback-url. Only on iPhone/iPad (shortcuts:// does not exist elsewhere),
+   * never on page load or navigation.
+   */
+  const autoLaunchActions = useCallback((botMessageId: string, actions?: IosActionStep[]) => {
+    const steps = (actions ?? []).filter((step) => step.action !== "learn_habit");
+    if (steps.length === 0) return;
+    const markWith = (key: "launched" | "bgQueued") => {
+      const mark = (message: Message): Message =>
+        message.id === botMessageId ? { ...message, [key]: true } : message;
+      setState((current) => ({
+        ...current,
+        chat: current.chat.map(mark),
+        bots: current.bots.map((bot) => ({ ...bot, log: bot.log.map(mark) })),
+      }));
+    };
+    const fluid = stateRef.current.fluidMode !== false;
+    if (fluid && isAppleMobile()) {
+      markWith("launched");
+      const url = buildSandboxCallbackUrl(steps, window.location.origin + "/app");
+      window.setTimeout(() => {
+        window.location.href = url;
+      }, 350);
+      return;
+    }
+    // Not launched live (desktop/Android, or Fluid off): chain multi-step plans into the
+    // background queue so the Sandbox XA1 automation can run them later.
+    if (steps.length >= 2) {
+      const label = steps.map((step) => step.action).join(", ").slice(0, 120);
+      void enqueueBackground(steps, label).then((ok) => {
+        if (ok) markWith("bgQueued");
+      });
+    }
+  }, []);
+
+  const toggleFluidMode = useCallback(() => {
+    setState((current) => ({ ...current, fluidMode: current.fluidMode === false }));
+  }, []);
 
   const setJobStatus = useCallback((id: string, status: JobStatus) => {
     switch (status) {
@@ -642,6 +699,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       patchSheet,
       setJobStatus,
       toggleAlwaysOn,
+      toggleFluidMode,
       setOllama,
       addFile,
       addMacro,
@@ -663,6 +721,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       patchSheet,
       setJobStatus,
       toggleAlwaysOn,
+      toggleFluidMode,
       setOllama,
       addFile,
       addMacro,

@@ -14,10 +14,12 @@ import { Composer } from "./composer";
 import { MessageList } from "./message-list";
 import { PendingBar } from "./pending-bar";
 import { PhonePane } from "./phone-pane";
+import { SkillsButton } from "./skills-panel";
 import { SearchPanel } from "./search-panel";
 
 export function WorkspaceApp() {
-  const { state, locale, setLocale, send, toggleAlwaysOn, addFile, ollama } = useWorkspace();
+  const { state, locale, setLocale, send, toggleAlwaysOn, toggleFluidMode, addFile, ollama } = useWorkspace();
+  const fluidOn = state.fluidMode !== false;
   const [tab, setTab] = useState<WorkspaceTab>("chat");
   const [activeBot, setActiveBot] = useState<BotId | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -104,13 +106,36 @@ export function WorkspaceApp() {
           </div>
           <h1 className="text-[34px] font-bold tracking-tight">{title}</h1>
         </div>
+        <div className="mb-1 flex items-center gap-1.5">
+          <SkillsButton locale={locale} />
+        <button
+          type="button"
+          onClick={toggleFluidMode}
+          aria-pressed={fluidOn}
+          title={
+            fr
+              ? "Mode Fluide : lance les actions sur iPhone automatiquement"
+              : "Fluid mode: runs actions on iPhone automatically"
+          }
+          className={
+            "inline-flex items-center gap-1 rounded-full bg-[#1c1c1e] px-2.5 py-1.5 text-xs transition " +
+            (fluidOn ? "text-white/80" : "text-white/40")
+          }
+        >
+          <span
+            aria-hidden="true"
+            className={"h-1.5 w-1.5 rounded-full " + (fluidOn ? "bg-[#30d158]" : "bg-white/25")}
+          />
+          {fr ? "Fluide" : "Fluid"}
+        </button>
         <button
           type="button"
           onClick={() => setLocale(locale === "en" ? "fr" : "en")}
-          className="mb-1 rounded-full bg-[#1c1c1e] px-3 py-1.5 text-xs text-white/70"
+          className="rounded-full bg-[#1c1c1e] px-3 py-1.5 text-xs text-white/70"
         >
           {locale.toUpperCase()}
         </button>
+        </div>
       </header>
 
       <div className="relative min-h-0 flex-1 overflow-hidden">

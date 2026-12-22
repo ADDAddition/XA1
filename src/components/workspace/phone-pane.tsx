@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DEFAULT_OLLAMA_MODEL, IPHONE_SHORTCUT_URL, IOS_APPS, OLLAMA_MODELS } from "@/lib/constants";
 import { t } from "@/lib/i18n";
 import {
@@ -12,6 +12,7 @@ import {
 } from "@/lib/ios-actions";
 import { normalizeOllamaUrl, pingOllama } from "@/lib/ollama";
 import { xa1ShortcutRecipe } from "@/lib/shortcut-recipe";
+import { getDeviceId, peekBackground } from "@/lib/bg-queue";
 import { emptySheet } from "@/lib/tables";
 import { useWorkspace } from "@/lib/store";
 import { DeskRdp } from "./desk-rdp";
@@ -38,6 +39,14 @@ export function PhonePane() {
   const [macroImportText, setMacroImportText] = useState("");
   const [macroImportMsg, setMacroImportMsg] = useState("");
   const [habitInput, setHabitInput] = useState("");
+  const [deviceId, setDeviceId] = useState("");
+  const [pending, setPending] = useState<number | null>(null);
+  const [queueCopied, setQueueCopied] = useState(false);
+
+  useEffect(() => {
+    setDeviceId(getDeviceId());
+    void peekBackground().then(setPending);
+  }, []);
   const [catFilter, setCatFilter] = useState<ActionCategoryId | "all">("all");
   const [actionSearch, setActionSearch] = useState("");
   const fr = locale === "fr";
@@ -331,6 +340,121 @@ export function PhonePane() {
           </a>
         ))}
       </div>
+
+      {/* Zero-popup setup + background queue guide */}
+      <section className="rounded-3xl border border-white/10 bg-[#111113] p-4">
+        <h2 className="text-[15px] font-semibold text-white">
+          {fr ? "Zéro popup (1 seule fois sur iPhone)" : "Zero pop-ups (one-time iPhone setup)"}
+        </h2>
+        <p className="mt-1.5 text-[13px] leading-relaxed text-white/55">
+          {fr
+            ? "Ces réglages se font une seule fois. Ensuite, Sandbox XA1 enchaîne les actions sans te redemander la permission."
+            : "Do these once. After that, Sandbox XA1 runs actions without asking for permission again."}
+        </p>
+        <ol className="mt-3 space-y-2.5 text-[13px] leading-relaxed text-white/75">
+          <li className="flex gap-2.5">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/10 text-[11px] font-semibold">1</span>
+            <span>
+              {fr ? "Ouvre " : "Open "}
+              <strong className="font-semibold text-white">
+                {fr ? "Réglages → Apps → Raccourcis → Avancé" : "Settings → Apps → Shortcuts → Advanced"}
+              </strong>
+              {fr ? " et active :" : " and turn on:"}
+              <span className="mt-1.5 flex flex-wrap gap-1.5">
+                {(fr
+                  ? ["Autoriser l’exécution de scripts", "Autoriser le partage de grandes quantités de données", "Autoriser la suppression sans confirmation"]
+                  : ["Allow Running Scripts", "Allow Sharing Large Amounts of Data", "Allow Deleting Without Confirmation"]
+                ).map((label) => (
+                  <span key={label} className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[12px] text-white/80">
+                    {label}
+                  </span>
+                ))}
+              </span>
+            </span>
+          </li>
+          <li className="flex gap-2.5">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/10 text-[11px] font-semibold">2</span>
+            <span>
+              {fr
+                ? "Au premier lancement de « Sandbox XA1 » depuis xa1.ai, iOS demande l’autorisation d’ouvrir le raccourci : choisis "
+                : "The first time “Sandbox XA1” is launched from xa1.ai, iOS asks for permission to open the shortcut: choose "}
+              <strong className="font-semibold text-white">{fr ? "Toujours autoriser" : "Always Allow"}</strong>.
+            </span>
+          </li>
+          <li className="flex gap-2.5">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/10 text-[11px] font-semibold">3</span>
+            <span>
+              {fr
+                ? "Si une action précise redemande une confirmation, touche « Toujours autoriser » sur cette demande."
+                : "If a specific action asks for confirmation again, tap “Always Allow” on that prompt."}
+            </span>
+          </li>
+        </ol>
+
+        <div className="mt-4 border-t border-white/[0.08] pt-3.5">
+          <h3 className="text-[14px] font-semibold text-white">
+            {fr ? "File arrière-plan : enchaîner les actions sans ouvrir xa1.ai" : "Background queue: chain actions without opening xa1.ai"}
+          </h3>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-white/60">
+            {fr
+              ? "Le bouton « File arrière-plan » d’une carte d’actions empile les étapes. Sur ordinateur ou Android, ou quand le mode Fluide est désactivé, un plan de 2 étapes ou plus est empilé automatiquement."
+              : "The “Background queue” button on an action card stacks the steps. On desktop or Android, or when Fluid mode is off, a plan with 2 or more steps is queued automatically."}
+          </p>
+          <ol className="mt-2.5 space-y-2 text-[13px] leading-relaxed text-white/75">
+            <li>
+              {fr ? "1. Dans l’app Raccourcis, crée une " : "1. In the Shortcuts app, create a "}
+              <strong className="font-semibold text-white">{fr ? "Automatisation personnelle" : "Personal Automation"}</strong>
+              {fr
+                ? " (ex. heure, arrivée, chargeur, ou bouton Action) et choisis "
+                : " (for example time of day, arrival, charger, or Action Button) and choose "}
+              <strong className="font-semibold text-white">{fr ? "Exécuter immédiatement" : "Run Immediately"}</strong>
+              {fr ? ", sans « Aviser lors de l’exécution »." : ", with “Notify When Run” turned off."}
+            </li>
+            <li>
+              {fr ? "2. Ajoute l’action " : "2. Add the "}
+              <strong className="font-semibold text-white">{fr ? "Obtenir le contenu de l’URL" : "Get Contents of URL"}</strong>
+              {fr ? " avec cette adresse (GET) :" : " action with this address (GET):"}
+              <code className="mt-1.5 block break-all rounded-xl bg-black/60 px-3 py-2 font-mono text-[12px] text-white/85">
+                {"https://xa1.ai/api/queue?device=" + (deviceId || "…")}
+              </code>
+            </li>
+            <li>
+              {fr
+                ? "3. Récupère la valeur « steps » du dictionnaire, puis fais "
+                : "3. Get the “steps” value from the dictionary, then "}
+              <strong className="font-semibold text-white">{fr ? "Répéter avec chaque élément" : "Repeat with Each"}</strong>
+              {fr
+                ? " : dans la boucle, exécute chaque étape comme dans Sandbox XA1 (Mode 1)."
+                : ": inside the loop, run each step as in Sandbox XA1 (Mode 1)."}
+            </li>
+            <li>
+              {fr
+                ? "4. La file est vidée à chaque lecture et conservée 24 h. "
+                : "4. The queue is cleared each time it is read and kept for 24 h. "}
+              {pending !== null
+                ? fr
+                  ? "En attente actuellement : " + pending + "."
+                  : "Currently pending: " + pending + "."
+                : ""}
+            </li>
+          </ol>
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText("https://xa1.ai/api/queue?device=" + deviceId);
+                setQueueCopied(true);
+                window.setTimeout(() => setQueueCopied(false), 1600);
+              } catch {
+                // ignore clipboard errors
+              }
+            }}
+            className="mt-3 h-10 w-full rounded-2xl border border-white/12 text-[13px] font-medium text-white/85"
+          >
+            {queueCopied ? (fr ? "Lien copié ✓" : "Link copied ✓") : fr ? "Copier le lien de ma file" : "Copy my queue link"}
+          </button>
+        </div>
+      </section>
 
       <a
         href={IPHONE_SHORTCUT_URL}
