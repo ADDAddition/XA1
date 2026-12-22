@@ -29,8 +29,8 @@ export const metadata: Metadata = {
     images: ["/media/hero-still-a.jpg"],
   },
   icons: {
-    icon: "/media/app-icon.png",
-    apple: "/media/app-icon.png",
+    icon: "/favicon.svg",
+    apple: "/media/xa1-icon-180.png",
   },
   manifest: "/manifest.webmanifest",
 };

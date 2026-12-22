@@ -47,7 +47,7 @@ export function ActionCard({
         <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#111113] px-3 py-1 text-[12px] font-medium text-white/85">
           <span className="h-1.5 w-1.5 rounded-full bg-[#30d158]" aria-hidden="true" />
           {launched
-            ? fr ? "Lancé sur iPhone" : "Launched on iPhone"
+            ? fr ? "Lancé sur iOS" : "Launched on iOS"
             : fr ? "Exécuté automatiquement · File" : "Auto-executed · Queue"}
           <span className="text-white/40">· {count}</span>
         </span>
@@ -116,7 +116,7 @@ export function ActionCard({
           href={callbackUrl}
           className="flex-1 rounded-full bg-white px-3 py-1.5 text-center text-[12px] font-semibold text-black"
         >
-          {launched || queued ? (fr ? "Relancer sur iPhone" : "Rerun on iPhone") : fr ? "Exécuter sur iPhone" : "Run on iPhone"}
+          {launched || queued ? (fr ? "Relancer sur iOS" : "Rerun on iOS") : fr ? "Exécuter sur iOS" : "Run on iOS"}
         </a>
         <button
           type="button"

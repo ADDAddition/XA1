@@ -51,7 +51,6 @@ export function WorkspaceApp() {
     setModelMode,
     toggleThinking,
     addFile,
-    ollama,
   } = useWorkspace();
   const thinkingOn = state.showThinking !== false;
   const modelMode: ModelMode = state.modelMode || "auto";
@@ -104,61 +103,53 @@ export function WorkspaceApp() {
     setTab(next);
   }
 
-  function onSend(text: string, media?: Message["media"]) {
-    void send(text, tab === "team" && bot ? bot.id : undefined, media);
+  function onSend(text: string, media?: Message["media"], options?: { voice?: boolean }) {
+    void send(text, tab === "team" && bot ? bot.id : undefined, media, options);
   }
 
   return (
     <div className="app-shell safe-pad">
-      <header className="shrink-0 border-b border-white/[0.06] bg-black/85 px-4 pb-2 pt-2 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-2xl items-end justify-between gap-2">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 text-[12px] text-white/40">
-              <span className="font-semibold tracking-tight text-white/70">XA1</span>
-              {live ? <span className="live-dot">Live</span> : null}
-              {ollama.armed ? <span className="text-[11px] text-white/30">{ollama.model}</span> : null}
-            </div>
-            <h1 className="truncate text-[30px] font-bold leading-tight tracking-tight sm:text-[34px]">{title}</h1>
+      <header className="relative z-20 shrink-0 border-b border-white/[0.08] bg-black/75 backdrop-blur-md">
+        <div className="mx-auto flex h-12 max-w-3xl items-center gap-2 px-3 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <Link href="/" className="flex shrink-0 items-center" aria-label="xa1.ai">
+              <img src="/media/xa1-logo.png" alt="XA1" width={28} height={23} className="h-[22px] w-auto select-none" draggable={false} />
+            </Link>
+            <span className="hidden truncate text-[13px] text-white/40 sm:inline">{title}</span>
+            {live ? <span className="live-dot">Live</span> : null}
           </div>
-          <div className="mb-0.5 flex shrink-0 items-center gap-1.5">
-            <SkillsButton locale={locale} />
+
+          <div className="flex min-w-0 flex-1 justify-center">
+            <ModeMenu mode={modelMode} modes={MODEL_MODES} fr={fr} onChange={setModelMode} />
+          </div>
+
+          <div className="flex shrink-0 items-center gap-0.5">
+            <SkillsButton locale={locale} compact />
             <button
               type="button"
               onClick={toggleThinking}
               aria-pressed={thinkingOn}
+              aria-label={fr ? "Réflexion & actions" : "Thinking & actions"}
               title={fr ? "Afficher la réflexion et les outils" : "Show thinking and tools"}
-              className={`inline-flex items-center gap-1 rounded-full bg-[#1c1c1e] px-2.5 py-1.5 text-xs transition ${thinkingOn ? "text-white/85" : "text-white/40"}`}
+              className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
+                thinkingOn ? "bg-white/[0.08] text-white/90" : "text-white/40 hover:text-white/70"
+              }`}
             >
-              <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${thinkingOn ? "bg-white/80" : "bg-white/25"}`} />
-              Thinking
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 18h6" />
+                <path d="M10 21h4" />
+                <path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2V16h5v-.2c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3Z" />
+              </svg>
             </button>
             <button
               type="button"
               onClick={() => setLocale(locale === "en" ? "fr" : "en")}
-              className="rounded-full bg-[#1c1c1e] px-2.5 py-1.5 text-xs text-white/70"
+              aria-label={fr ? "Passer en anglais" : "Switch to French"}
+              className="flex h-8 min-w-8 items-center justify-center rounded-full px-1.5 text-[12px] font-medium text-white/60 transition hover:bg-white/[0.06] hover:text-white"
             >
               {locale.toUpperCase()}
             </button>
           </div>
-        </div>
-
-        {/* Discreet matte model router bar */}
-        <div className="mx-auto mt-2 flex max-w-2xl items-center gap-1 overflow-x-auto no-scrollbar" role="group" aria-label={fr ? "Mode IA" : "AI Mode"}>
-          {MODEL_MODES.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => setModelMode(m.id)}
-              aria-pressed={modelMode === m.id}
-              className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
-                modelMode === m.id
-                  ? "bg-white text-black"
-                  : "border border-white/10 bg-[#111113] text-white/60 hover:text-white"
-              }`}
-            >
-              {fr ? m.fr : m.en}
-            </button>
-          ))}
         </div>
       </header>
 
@@ -167,7 +158,7 @@ export function WorkspaceApp() {
 
         <div className="relative z-10 h-full w-full overflow-y-auto no-scrollbar">
           {tab === "chat" ? (
-            <div className="mx-auto flex min-h-full max-w-lg flex-col">
+            <div className="mx-auto flex min-h-full max-w-2xl flex-col">
               <PendingBar queue={state.queue} locale={locale} />
               <MessageList
                 messages={state.chat}
@@ -178,7 +169,7 @@ export function WorkspaceApp() {
             </div>
           ) : tab === "team" ? (
             !bot ? (
-              <div className="mx-auto max-w-lg px-4 pb-8 pt-3">
+              <div className="mx-auto max-w-2xl px-4 pb-8 pt-4">
                 <p className="mb-4 text-[15px] text-white/55">{copy("teamSub")}</p>
                 <div className="space-y-2">
                   {state.bots.map((item) => (
@@ -186,7 +177,7 @@ export function WorkspaceApp() {
                       key={item.id}
                       type="button"
                       onClick={() => setActiveBot(item.id)}
-                      className="flex w-full items-center gap-3 rounded-[22px] border border-white/[0.06] bg-[#1c1c1e] px-3.5 py-3 text-left transition hover:border-white/15"
+                      className="flex w-full items-center gap-3 rounded-[20px] border border-white/[0.08] bg-[#111114]/90 px-3.5 py-3 text-left transition hover:border-white/[0.16] hover:bg-[#16161b]"
                     >
                       <div
                         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[16px] font-semibold text-black"
@@ -208,7 +199,7 @@ export function WorkspaceApp() {
                 </div>
               </div>
             ) : (
-              <div className="mx-auto flex min-h-full max-w-lg flex-col pt-2">
+              <div className="mx-auto flex min-h-full max-w-2xl flex-col pt-2">
                 <button
                   type="button"
                   onClick={() => setActiveBot(null)}
@@ -313,11 +304,7 @@ export function WorkspaceApp() {
           />
         ))}
       </nav>
-      <div className="home-indicator" aria-hidden="true" />
-      <div className="flex justify-center gap-5 pb-1 text-[11px] text-white/22">
-        <Link href="/">xa1.ai</Link>
-        <Link href="/faq">FAQ</Link>
-      </div>
+
     </div>
   );
 }
@@ -384,4 +371,100 @@ function TabIcon({ name }: { name: WorkspaceTab }) {
       return assertNever(_exhaustive, "WorkspaceTab");
     }
   }
+}
+
+function ModeMenu({
+  mode,
+  modes,
+  fr,
+  onChange,
+}: {
+  mode: ModelMode;
+  modes: { id: ModelMode; fr: string; en: string }[];
+  fr: boolean;
+  onChange: (mode: ModelMode) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const current = modes.find((m) => m.id === mode) ?? modes[0];
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent | TouchEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("touchstart", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("touchstart", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={fr ? "Mode IA" : "AI mode"}
+        className="inline-flex h-8 items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 text-[13px] font-medium text-white/85 transition hover:bg-white/[0.08]"
+      >
+        {fr ? current.fr : current.en}
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          className={`text-white/45 transition-transform ${open ? "rotate-180" : ""}`}
+        >
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </button>
+      {open ? (
+        <div
+          role="listbox"
+          aria-label={fr ? "Mode IA" : "AI mode"}
+          className="absolute left-1/2 top-[calc(100%+6px)] z-30 w-44 -translate-x-1/2 overflow-hidden rounded-2xl border border-white/[0.1] bg-[#141418]/98 p-1 shadow-[0_18px_50px_rgba(0,0,0,0.6)] backdrop-blur-xl"
+        >
+          {modes.map((m) => {
+            const active = m.id === mode;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                role="option"
+                aria-selected={active}
+                onClick={() => {
+                  onChange(m.id);
+                  setOpen(false);
+                }}
+                className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[14px] transition ${
+                  active ? "bg-white/[0.08] text-white" : "text-white/70 hover:bg-white/[0.05] hover:text-white"
+                }`}
+              >
+                {fr ? m.fr : m.en}
+                {active ? (
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M5 12l5 5 9-10" />
+                  </svg>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
 }

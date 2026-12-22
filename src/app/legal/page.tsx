@@ -40,8 +40,8 @@ export default function LegalPage() {
           <h3 className="text-xl font-semibold text-white">{fr ? "2. Conditions" : "2. Terms"}</h3>
           <p>
             {fr
-              ? "XA1 est fourni « tel quel ». En connectant le raccourci iPhone ou un pont local, tu autorises l’agent à proposer des actions sur tes apps. Tu restes responsable des envois et des ouvertures d’apps."
-              : "XA1 is provided as is. Connecting the iPhone shortcut or a local bridge lets the agent propose actions in your apps. You remain responsible for sends and app opens."}
+              ? "XA1 est fourni « tel quel ». En connectant le raccourci iOS ou un pont local, tu autorises l’agent à proposer des actions sur tes apps. Tu restes responsable des envois et des ouvertures d’apps."
+              : "XA1 is provided as is. Connecting the iOS shortcut or a local bridge lets the agent propose actions in your apps. You remain responsible for sends and app opens."}
           </p>
           <h3 className="text-xl font-semibold text-white">{fr ? "3. Confidentialité" : "3. Privacy"}</h3>
           <p>

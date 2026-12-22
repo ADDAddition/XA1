@@ -13,10 +13,10 @@ export const BOT_CATALOG: readonly BotSeed[] = [
   },
   {
     id: "iphone",
-    name: "iPhone",
-    nameFr: "iPhone",
-    job: "Opens Maps, Messages, Mail, Safari and the rest of your iPhone from one sentence.",
-    jobFr: "Ouvre Plans, Messages, Mail, Safari et le reste de l’iPhone à partir d’une phrase.",
+    name: "iOS",
+    nameFr: "iOS",
+    job: "Opens Maps, Messages, Mail, Safari and the rest of your iOS from one sentence.",
+    jobFr: "Ouvre Plans, Messages, Mail, Safari et le reste de l’iOS à partir d’une phrase.",
     accent: "#64D2FF",
   },
   {

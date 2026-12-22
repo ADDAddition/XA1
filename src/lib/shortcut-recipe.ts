@@ -35,7 +35,7 @@ MODE 2 — Siri / Bouton Action / Capture d'écran (Pont API 2-voies) :
 
 MODE 3 — File arrière-plan (Automatisation « Exécuter immédiatement ») :
 1. Déclencheur : Automatisation personnelle iOS réglée sur « Exécuter immédiatement ».
-2. Obtenir le contenu de l'URL : https://xa1.ai/api/queue?device=<ton identifiant> (affiché dans l'onglet Smartphone).
+2. Obtenir le contenu de l'URL : https://xa1.ai/api/queue?device=<ton identifiant> (affiché dans l'onglet iOS).
 3. Obtenir le dictionnaire depuis le contenu, puis la valeur « steps ».
 4. Répéter avec chaque élément dans « steps » : exécuter l'action comme au Mode 1.
 5. La file est dépilée à la lecture (vide = rien à faire).`;
@@ -71,7 +71,7 @@ MODE 2 — Siri / Action Button / Screenshot (2-way API Bridge):
 
 MODE 3 — Background queue ("Run Immediately" automation):
 1. Trigger: an iOS Personal Automation set to "Run Immediately".
-2. Get Contents of URL: https://xa1.ai/api/queue?device=<your id> (shown in the Smartphone tab).
+2. Get Contents of URL: https://xa1.ai/api/queue?device=<your id> (shown in the iOS tab).
 3. Get Dictionary from contents, then the "steps" value.
 4. Repeat with Each item in "steps": run the action as in Mode 1.
 5. The queue is dequeued when read (empty = nothing to do).`;

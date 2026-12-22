@@ -7,7 +7,7 @@ import type { Locale } from "@/lib/types";
 
 type KvMem = { id: string; text: string; at: number };
 
-export function SkillsButton({ locale }: { locale: Locale }) {
+export function SkillsButton({ locale, compact }: { locale: Locale; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<"tools" | "memory">("tools");
   const [memories, setMemories] = useState<KvMem[]>([]);
@@ -74,11 +74,28 @@ export function SkillsButton({ locale }: { locale: Locale }) {
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        className="inline-flex items-center gap-1 rounded-full bg-[#1c1c1e] px-2.5 py-1.5 text-xs text-white/80"
+        aria-label={fr ? "Outils et mémoire" : "Tools and memory"}
+        title={fr ? "Outils et mémoire" : "Tools and memory"}
+        className={
+          compact
+            ? "flex h-8 w-8 items-center justify-center rounded-full text-white/65 transition hover:bg-white/[0.06] hover:text-white"
+            : "inline-flex items-center gap-1 rounded-full bg-[#1c1c1e] px-2.5 py-1.5 text-xs text-white/80"
+        }
       >
-        <span aria-hidden="true">✦</span>
-        {fr ? "Outils" : "Tools"}
-        <span className="text-white/40">{XA1_SKILLS.length}</span>
+        {compact ? (
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3.5" y="3.5" width="7" height="7" rx="2" />
+            <rect x="13.5" y="3.5" width="7" height="7" rx="2" />
+            <rect x="3.5" y="13.5" width="7" height="7" rx="2" />
+            <rect x="13.5" y="13.5" width="7" height="7" rx="2" />
+          </svg>
+        ) : (
+          <>
+            <span aria-hidden="true">✦</span>
+            {fr ? "Outils" : "Tools"}
+            <span className="text-white/40">{XA1_SKILLS.length}</span>
+          </>
+        )}
       </button>
       {open ? (
         <div

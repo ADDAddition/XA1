@@ -5,6 +5,7 @@ import type { ChatStarter } from "@/lib/starters";
 import { useOptionalWorkspace } from "@/lib/store";
 import type { GeneratedFile, Locale, Message } from "@/lib/types";
 import { ActionCard } from "./action-card";
+import { Markdown } from "./markdown";
 
 function downloadGeneratedFile(file: GeneratedFile) {
   const blob = new Blob([file.content], { type: file.mime || "text/plain;charset=utf-8" });
@@ -33,8 +34,12 @@ function ThinkingBlock({
 
   if (message.pending) {
     return (
-      <div className="mb-1.5 flex items-center gap-2 rounded-2xl border border-white/10 bg-[#111113] px-3 py-2 text-[12px] text-white/75">
-        <span className="h-2 w-2 animate-pulse rounded-full bg-white/70" aria-hidden="true" />
+      <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-[#111114]/80 px-3 py-1.5 text-[12px] text-white/65">
+        <span className="flex gap-1" aria-hidden="true">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white/70" />
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white/50 [animation-delay:150ms]" />
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white/30 [animation-delay:300ms]" />
+        </span>
         <span>{fr ? "Réflexion et exécution des outils…" : "Thinking and running tools…"}</span>
       </div>
     );
@@ -53,7 +58,7 @@ function ThinkingBlock({
   if (totalMs > 0) summaryParts.push(totalMs + " ms");
 
   return (
-    <div className="mb-1.5 overflow-hidden rounded-2xl border border-white/10 bg-[#111113] text-left">
+    <div className="mb-2 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111114]/80 text-left transition-colors">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -153,19 +158,27 @@ export function MessageList({
   }
 
   if (messages.length === 0) {
+    const cards = (starters ?? []).slice(0, 4);
     return (
-      <div className="flex flex-1 flex-col items-center justify-center px-8 py-16 text-center">
-        <div className="mb-5 text-[15px] font-medium text-white/60">{empty}</div>
-        {starters && onStarter ? (
-          <div className="flex flex-wrap justify-center gap-2">
-            {starters.map((starter) => (
+      <div className="flex flex-1 flex-col items-center justify-center px-5 py-10 text-center">
+        <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-[20px] border border-white/[0.1] bg-[#0a0a0c]/90">
+          <img src="/media/xa1-logo.png" alt="XA1" width={40} height={32} className="h-8 w-auto select-none" draggable={false} />
+        </div>
+        <h2 className="text-[22px] font-semibold tracking-tight text-white">{fr ? "Comment puis-je t’aider ?" : "How can I help?"}</h2>
+        <p className="mt-1.5 max-w-sm text-[14px] leading-relaxed text-white/50">{empty}</p>
+        {cards.length > 0 && onStarter ? (
+          <div className="mt-6 grid w-full max-w-md grid-cols-2 gap-2.5">
+            {cards.map((starter) => (
               <button
                 key={starter.text}
                 type="button"
                 onClick={() => onStarter(starter.text)}
-                className="chip"
+                className="group flex min-h-[76px] flex-col items-start justify-between gap-2 rounded-2xl border border-white/[0.08] bg-[#111114]/85 px-3.5 py-3 text-left transition hover:border-white/[0.16] hover:bg-[#16161b]"
               >
-                {starter.label}
+                <span className="text-white/45" aria-hidden="true">
+                  {starter.icon ?? "✦"}
+                </span>
+                <span className="text-[13.5px] font-medium leading-snug text-white/85">{starter.label}</span>
               </button>
             ))}
           </div>
@@ -183,13 +196,13 @@ export function MessageList({
   }
 
   return (
-    <div className="space-y-2.5 px-4 py-4">
+    <div className="space-y-5 px-4 py-5">
       {messages.map((message, idx) => {
         const mine = message.role === "user";
         const isLastBot = idx === lastBotIdx;
         return (
           <div key={message.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-            <div className={`max-w-[90%] ${mine ? "" : "w-full sm:w-auto sm:min-w-[260px]"}`}>
+            <div className={`min-w-0 ${mine ? "max-w-[82%]" : "w-full"}`}>
               {!mine ? (
                 <ThinkingBlock
                   message={message}
@@ -198,18 +211,35 @@ export function MessageList({
                 />
               ) : null}
               <div
-                className={`px-3.5 py-2.5 text-[16px] leading-snug whitespace-pre-wrap ${
+                className={`${
                   mine
-                    ? "rounded-[20px] rounded-br-md bg-[#0a84ff] text-white"
-                    : "rounded-[20px] rounded-bl-md border border-white/[0.06] bg-[#1c1c1e] text-white"
+                    ? "rounded-[20px] rounded-br-[6px] bg-[#2c2c31] px-3.5 py-2 text-[16px] leading-snug text-white whitespace-pre-wrap"
+                    : "rounded-[20px] border border-white/[0.08] bg-[#111114]/95 px-4 py-3 text-white"
                 }`}
               >
                 {message.pending ? (
                   <span className="text-[14px] text-white/55">
                     {fr ? "Traitement en cours…" : "Working on it…"}
                   </span>
+                ) : mine ? (
+                  <span className="inline">
+                    {message.voice ? (
+                      <span
+                        className="mr-1.5 inline-flex translate-y-[2px] text-white/55"
+                        aria-label={fr ? "Message vocal" : "Voice message"}
+                        title={fr ? "Message vocal" : "Voice message"}
+                      >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                          <rect x="9" y="3" width="6" height="11.5" rx="3" />
+                          <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0" />
+                          <path d="M12 18v3" />
+                        </svg>
+                      </span>
+                    ) : null}
+                    {message.text}
+                  </span>
                 ) : (
-                  message.text
+                  <Markdown text={message.text} fr={fr} />
                 )}
                 {message.media ? (
                   message.media.kind === "video" ? (
@@ -268,7 +298,7 @@ export function MessageList({
                         href={source.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="max-w-full truncate rounded-full border border-white/12 bg-[#111113] px-2.5 py-1 text-[11px] text-[#64d2ff]"
+                        className="max-w-full truncate rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[11px] text-white/70 transition hover:text-white"
                       >
                         🌐 {source.title || source.url}
                       </a>
@@ -289,17 +319,16 @@ export function MessageList({
                   </div>
                 ) : null}
                 {!mine && !message.pending ? (
-                  <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-white/35">
-                    <span>{message.model || "XA1"}</span>
+                  <div className="mt-2.5 flex items-center gap-1 border-t border-white/[0.06] pt-2 text-[11px] text-white/35">
+                    <span className="mr-auto truncate">{message.model || "XA1"}</span>
+                    <CopyButton text={message.text} fr={fr} />
                     <button
                       type="button"
                       onClick={() => toggleSpeak(message)}
                       aria-label={fr ? "Écouter la réponse" : "Listen to reply"}
-                      className="rounded-full px-2 py-0.5 text-[11px] text-white/45 hover:bg-white/10 hover:text-white/80"
+                      className="rounded-full px-2 py-0.5 text-[11px] text-white/45 transition hover:bg-white/[0.06] hover:text-white/85"
                     >
-                      {speakingId === message.id
-                        ? fr ? "⏹ Stop" : "⏹ Stop"
-                        : fr ? "🔊 Écouter" : "🔊 Listen"}
+                      {speakingId === message.id ? (fr ? "Arrêter" : "Stop") : fr ? "Écouter" : "Listen"}
                     </button>
                   </div>
                 ) : null}
@@ -310,5 +339,27 @@ export function MessageList({
       })}
       <div ref={endRef} />
     </div>
+  );
+}
+
+function CopyButton({ text, fr }: { text: string; fr: boolean }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 1500);
+        } catch {
+          // clipboard unavailable
+        }
+      }}
+      aria-label={fr ? "Copier la réponse" : "Copy reply"}
+      className="rounded-full px-2 py-0.5 text-[11px] text-white/45 transition hover:bg-white/[0.06] hover:text-white/85"
+    >
+      {copied ? (fr ? "Copié ✓" : "Copied ✓") : fr ? "Copier" : "Copy"}
+    </button>
   );
 }

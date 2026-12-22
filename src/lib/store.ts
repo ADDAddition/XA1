@@ -57,7 +57,7 @@ export type WorkspaceApi = {
   locale: Locale;
   ollama: OllamaConfig;
   setLocale: (locale: Locale) => void;
-  send: (text: string, botId?: BotId, media?: Message["media"]) => Promise<void>;
+  send: (text: string, botId?: BotId, media?: Message["media"], options?: { voice?: boolean }) => Promise<void>;
   runQueued: () => void;
   addDesk: (desk: DeskSession) => void;
   upsertSheet: (sheet: Sheet) => void;
@@ -312,12 +312,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         const text =
           result === "ok"
             ? fr
-              ? `Sandbox XA1 terminé sur ton iPhone${steps ? ` (${steps} étapes)` : ""}.`
-              : `Sandbox XA1 finished on your iPhone${steps ? ` (${steps} steps)` : ""}.`
+              ? `Sandbox XA1 terminé sur ton iOS${steps ? ` (${steps} étapes)` : ""}.`
+              : `Sandbox XA1 finished on your iOS${steps ? ` (${steps} steps)` : ""}.`
             : result === "cancelled"
               ? fr
-                ? "Exécution Sandbox XA1 annulée sur iPhone."
-                : "Sandbox XA1 execution cancelled on iPhone."
+                ? "Exécution Sandbox XA1 annulée sur iOS."
+                : "Sandbox XA1 execution cancelled on iOS."
               : fr
                 ? `Retour Sandbox XA1 : ${result.slice(0, 300)}`
                 : `Sandbox XA1 return: ${result.slice(0, 300)}`;
@@ -408,7 +408,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const send = useCallback(
-    async (text: string, botId?: BotId, media?: Message["media"]) => {
+    async (text: string, botId?: BotId, media?: Message["media"], options?: { voice?: boolean }) => {
       const trimmed = text.trim();
       if (!trimmed && !media) return;
 
@@ -420,6 +420,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         text: trimmed || (media ? (activeLocale === "fr" ? "Analyse cette photo." : "Analyze this photo.") : ""),
         at: Date.now(),
         media,
+        ...(options?.voice ? { voice: true } : {}),
       };
 
       const botMessageId = createId("m");
@@ -547,7 +548,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   /**
    * Fluid mode: right after a reply produced by a real user send, run all Sandbox XA1
-   * steps in one x-callback-url. Only on iPhone/iPad (shortcuts:// does not exist elsewhere),
+   * steps in one x-callback-url. Only on iOS/iPad (shortcuts:// does not exist elsewhere),
    * never on page load or navigation.
    */
   const autoLaunchActions = useCallback((botMessageId: string, actions?: IosActionStep[]) => {

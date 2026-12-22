@@ -348,34 +348,34 @@ export function parseSlashCommand(
     return {
       kind: "help",
       reply: fr
-        ? `Commandes rapides XA1 (${IOS_ACTION_NAMES.length} actions iOS dans le panneau Smartphone) :
+        ? `Commandes rapides XA1 (${IOS_ACTION_NAMES.length} actions iOS dans le onglet iOS) :
 • /web <requête ou url> — Recherche web ou résumé d’un lien dans le chat
 • /sms <destinataire> <message> — Envoyer un SMS
 • /repondre <message> — Répondre au dernier SMS / courriel
-• /rappel <texte> — Ajouter un rappel iPhone
+• /rappel <texte> — Ajouter un rappel iOS
 • /rdv <titre> — Créer un événement Calendrier
-• /note <texte> — Créer une note iPhone
+• /note <texte> — Créer une note iOS
 • /alarme <HH:MM> [label] — Programmer une alarme
 • /timer <minutes> — Lancer un minuteur
 • /wifi <on|off> · /bluetooth <on|off>
 • /luminosite <0-100> · /volume <0-100>
-• /app <nom> — Ouvrir une app iPhone
+• /app <nom> — Ouvrir une app iOS
 • /appstore <nom> — Télécharger une app (App Store + Contrôle vocal)
 • /maps <destination> — Itinéraire Apple Plans
 • /habitude <texte> — Apprendre une habitude à XA1
 • /macro [nom] — Lister ou lancer une macro programmable`
-        : `XA1 Slash Commands (${IOS_ACTION_NAMES.length} iOS actions in Smartphone tab):
+        : `XA1 Slash Commands (${IOS_ACTION_NAMES.length} iOS actions in iOS tab):
 • /web <query or url> — Web search or summarize a link right in chat
 • /sms <recipient> <message> — Send an SMS
 • /reply <message> — Reply to last SMS / email
-• /rappel <text> — Add an iPhone reminder
+• /rappel <text> — Add an iOS reminder
 • /rdv <title> — Create a Calendar event
-• /note <text> — Create an iPhone note
+• /note <text> — Create an iOS note
 • /alarme <HH:MM> [label] — Set an alarm
 • /timer <minutes> — Start a timer
 • /wifi <on|off> · /bluetooth <on|off>
 • /luminosite <0-100> · /volume <0-100>
-• /app <name> — Open an iPhone app
+• /app <name> — Open an iOS app
 • /appstore <name> — Download an app (App Store + Voice Control)
 • /maps <destination> — Apple Maps directions
 • /habitude <text> — Teach XA1 a personal habit
@@ -426,7 +426,7 @@ export function parseSlashCommand(
   if (cmd === "/note") {
     return {
       kind: "actions",
-      reply: fr ? "Note prête à créer sur iPhone." : "Note ready to create on iPhone.",
+      reply: fr ? "Note prête à créer sur iOS." : "Note ready to create on iOS.",
       actions: [{ action: "note_create", params: { title: "XA1", body: arg || "" } }],
     };
   }

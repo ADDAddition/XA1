@@ -85,8 +85,8 @@ export const XA1_SKILLS: Skill[] = [
     icon: "⚡",
     name: { fr: "87 actions iOS + File", en: "87 iOS Actions + Queue" },
     detail: {
-      fr: "Exécution automatique sur iPhone, Sandbox XA1 et file arrière-plan.",
-      en: "Automatic iPhone execution, Sandbox XA1 and background queue.",
+      fr: "Exécution automatique sur iOS, Sandbox XA1 et file arrière-plan.",
+      en: "Automatic iOS execution, Sandbox XA1 and background queue.",
     },
     endpoint: "Sandbox XA1 · /api/queue",
   },

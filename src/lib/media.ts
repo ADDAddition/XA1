@@ -1,10 +1,10 @@
 export function imageUrl(prompt: string): string {
-  const clean = prompt.trim().slice(0, 350) || "cinematic dark iPhone aurora";
+  const clean = prompt.trim().slice(0, 350) || "cinematic dark iOS aurora";
   return `/api/image?prompt=${encodeURIComponent(clean)}`;
 }
 
 export function videoUrl(prompt: string): string {
-  const clean = prompt.trim().slice(0, 350) || "cinematic dark iPhone aurora vortex";
+  const clean = prompt.trim().slice(0, 350) || "cinematic dark iOS aurora vortex";
   return `/api/image?prompt=${encodeURIComponent(`cinematic motion still, ${clean}`)}`;
 }
 

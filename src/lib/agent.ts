@@ -225,8 +225,8 @@ export function runLocalAgent(input: {
     }
     const result: AgentResult = {
       reply: fr
-        ? `Tableau « ${table.sheet.name} » créé. Édite-le comme sur iPhone, ou dis-moi « A1 = 40 ».`
-        : `Sheet “${table.sheet.name}” is up. Edit it like on iPhone, or say “A1 = 40”.`,
+        ? `Tableau « ${table.sheet.name} » créé. Édite-le comme sur iOS, ou dis-moi « A1 = 40 ».`
+        : `Sheet “${table.sheet.name}” is up. Edit it like on iOS, or say “A1 = 40”.`,
       botId: "writer",
       model,
       sheet: table.sheet,

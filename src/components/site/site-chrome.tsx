@@ -13,10 +13,7 @@ const NAV = {
 function Logo() {
   return (
     <Link href="/" className="flex shrink-0 items-center gap-2" aria-label="XA1">
-      <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-white text-[17px] font-black tracking-[-0.12em] text-black">
-        X
-      </span>
-      <span className="text-xl font-semibold tracking-[-0.08em]">A1</span>
+      <img src="/media/xa1-logo.png" alt="XA1" width={40} height={32} className="h-8 w-auto select-none" draggable={false} />
     </Link>
   );
 }
@@ -56,7 +53,7 @@ export function SiteHeader() {
   ] as const;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#050508]/80 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-black/70 backdrop-blur-xl">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3">
         <Logo />
         <nav className="hidden items-center gap-1 text-sm md:flex" aria-label="Navigation">
@@ -95,12 +92,11 @@ export function SiteFooter() {
   const copy = (key: Parameters<typeof t>[1]) => t(locale, key);
 
   return (
-    <footer className="border-t border-white/[0.08] bg-[#050508]">
+    <footer className="border-t border-white/[0.08] bg-black/80">
       <div className="mx-auto flex max-w-6xl flex-col gap-5 px-5 py-10 text-[13px] text-white/50 md:flex-row md:items-start md:justify-between">
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2 text-white">
-            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-white text-[13px] font-black tracking-[-0.12em] text-black">X</span>
-            <span className="text-base font-semibold tracking-[-0.08em]">A1</span>
+            <img src="/media/xa1-logo.png" alt="XA1" width={30} height={24} className="h-6 w-auto select-none" draggable={false} />
           </div>
           <div>{copy("footerCopy")}</div>
         </div>

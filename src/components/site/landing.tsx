@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { IPHONE_SHORTCUT_URL, IPHONE_SHORTCUT_NAME, STRIPE_CHECKOUT_URL } from "@/lib/constants";
 import { useLocale } from "./locale-provider";
+import { StarfieldCanvas } from "@/components/workspace/starfield-canvas";
 import { XA1_SKILLS } from "@/lib/skills";
 
 const HOME = {
   fr: {
-    kicker: "Agent IA pour iPhone",
+    kicker: "Agent IA pour iOS",
     title: "Ton agent IA.",
-    title2: "Dans le chat et sur ton iPhone.",
-    sub: "Discute avec une vraie IA, fais-lui lire le web ou analyser tes images et tes fichiers, puis lance 87 actions iPhone avec le raccourci Sandbox XA1.",
+    title2: "Dans le chat et sur ton iOS.",
+    sub: "Discute avec une vraie IA, fais-lui lire le web ou analyser tes images et tes fichiers, puis lance 87 actions iOS avec le raccourci Sandbox XA1.",
     cta: "Ouvrir l’agent",
     shortcut: "Raccourci Sandbox XA1",
     note: "Gratuit · Directement dans ton navigateur, sans compte",
@@ -35,7 +36,7 @@ const HOME = {
       },
       {
         tag: IPHONE_SHORTCUT_NAME,
-        title: "87 actions iPhone programmables",
+        title: "87 actions iOS programmables",
         body: "Messages, Mail, Plans, Rappels, App Store et plus, classés en 9 catégories. Enchaîne-les avec des macros, ou lance-les depuis Siri et le bouton Action grâce au pont /api/shortcut.",
       },
       {
@@ -49,10 +50,10 @@ const HOME = {
         body: "Crée une session avec un code, partage ton écran en pair-à-pair et laisse l’autre personne la rejoindre avec ce code.",
       },
     ],
-    stepsKicker: "Sur iPhone",
+    stepsKicker: "Sur iOS",
     stepsTitle: "87 actions, lancées depuis le chat",
     stepsSub:
-      "XA1 prépare l’action et l’affiche dans une carte. Tu confirmes, et le raccourci Sandbox XA1 l’exécute sur ton iPhone.",
+      "XA1 prépare l’action et l’affiche dans une carte. Tu confirmes, et le raccourci Sandbox XA1 l’exécute sur ton iOS.",
     steps: [
       ["Installe le raccourci", "Ajoute « Sandbox XA1 » depuis iCloud, une seule fois."],
       ["Demande en langage naturel", "Écris par exemple « Rappelle-moi d’appeler maman à 18 h » ou utilise une commande comme /rappel."],
@@ -69,14 +70,14 @@ const HOME = {
     chatCardSub: "Appeler maman · 18 h 00",
     chatRun: "Exécuter",
     bottomTitle: "Prêt à essayer ?",
-    bottomSub: "Ouvre l’agent dans ton navigateur, sur iPhone comme sur ordinateur.",
+    bottomSub: "Ouvre l’agent dans ton navigateur, sur iOS comme sur ordinateur.",
     pro: "XA1 Pro · 4,50 $/mois (optionnel)",
   },
   en: {
-    kicker: "AI agent for iPhone",
+    kicker: "AI agent for iOS",
     title: "Your AI agent.",
-    title2: "In the chat and on your iPhone.",
-    sub: "Talk to a real AI, have it read the web or analyse your images and files, then run 87 iPhone actions with the Sandbox XA1 shortcut.",
+    title2: "In the chat and on your iOS.",
+    sub: "Talk to a real AI, have it read the web or analyse your images and files, then run 87 iOS actions with the Sandbox XA1 shortcut.",
     cta: "Open Agent",
     shortcut: "Sandbox XA1 shortcut",
     note: "Free · Right in your browser, no account needed",
@@ -101,7 +102,7 @@ const HOME = {
       },
       {
         tag: IPHONE_SHORTCUT_NAME,
-        title: "87 programmable iPhone actions",
+        title: "87 programmable iOS actions",
         body: "Messages, Mail, Maps, Reminders, App Store and more, grouped into 9 categories. Chain them with macros, or trigger them from Siri and the Action Button through the /api/shortcut bridge.",
       },
       {
@@ -115,10 +116,10 @@ const HOME = {
         body: "Create a session with a code, share your screen peer-to-peer, and let the other person join with that code.",
       },
     ],
-    stepsKicker: "On iPhone",
+    stepsKicker: "On iOS",
     stepsTitle: "87 actions, started from the chat",
     stepsSub:
-      "XA1 prepares the action and shows it on a card. You confirm, and the Sandbox XA1 shortcut runs it on your iPhone.",
+      "XA1 prepares the action and shows it on a card. You confirm, and the Sandbox XA1 shortcut runs it on your iOS.",
     steps: [
       ["Install the shortcut", "Add “Sandbox XA1” from iCloud, just once."],
       ["Ask in plain language", "For example, type “Remind me to call Mom at 6 PM” or use a command such as /reminder."],
@@ -135,7 +136,7 @@ const HOME = {
     chatCardSub: "Call Mom · 6:00 PM",
     chatRun: "Run",
     bottomTitle: "Ready to try it?",
-    bottomSub: "Open the agent in your browser, on iPhone or on desktop.",
+    bottomSub: "Open the agent in your browser, on iOS or on desktop.",
     pro: "XA1 Pro · $4.50/month (optional)",
   },
 } as const;
@@ -166,13 +167,24 @@ export function LandingPage() {
   const c = HOME[locale];
 
   return (
-    <main className="home relative overflow-x-clip">
-      <div className="home-glow pointer-events-none absolute inset-x-0 top-0 h-[520px]" aria-hidden="true" />
+    <main className="home relative overflow-x-clip bg-black">
+      <div className="pointer-events-none fixed inset-0 z-0" aria-hidden="true">
+        <StarfieldCanvas />
+      </div>
+      <div className="home-glow pointer-events-none absolute inset-x-0 top-0 z-0 h-[520px]" aria-hidden="true" />
 
       {/* Hero */}
-      <section className="relative mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-12 sm:pt-16 md:grid-cols-[1.1fr_0.9fr] md:gap-16 md:pb-24 md:pt-24">
+      <section className="relative z-10 mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-12 sm:pt-16 md:grid-cols-[1.1fr_0.9fr] md:gap-16 md:pb-24 md:pt-24">
         <div className="min-w-0">
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[13px] font-medium text-white/70">
+          <img
+            src="/media/xa1-logo.png"
+            alt="XA1"
+            width={89}
+            height={72}
+            className="mb-6 h-[60px] w-auto select-none sm:h-[72px]"
+            draggable={false}
+          />
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[13px] font-medium text-white/70 backdrop-blur-sm">
             <span className="h-1.5 w-1.5 rounded-full bg-[#30d158]" />
             {c.kicker}
           </div>
@@ -205,17 +217,16 @@ export function LandingPage() {
 
         {/* Chat preview */}
         <div className="min-w-0 md:justify-self-end">
-          <div className="mx-auto w-full max-w-[340px] rounded-[36px] border border-white/10 bg-[#0b0b0d] p-2 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)]">
-            <div className="rounded-[28px] border border-white/[0.06] bg-black px-4 pb-4 pt-5">
+          <div className="mx-auto w-full max-w-[350px] rounded-[36px] border border-white/[0.12] bg-[#0a0a0c]/90 p-2 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)] backdrop-blur-md">
+            <div className="rounded-[28px] border border-white/[0.06] bg-black/80 px-4 pb-4 pt-5">
               <div className="mb-5 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-[13px] font-black text-black">X</span>
-                  <span className="text-[15px] font-semibold">XA1</span>
+                  <img src="/media/xa1-logo.png" alt="XA1" width={30} height={24} className="h-6 w-auto" />
                 </div>
                 <span className="rounded-full border border-white/10 px-2 py-0.5 text-[11px] text-white/55">Llama 4 Scout</span>
               </div>
               <div className="flex justify-end">
-                <div className="max-w-[85%] rounded-2xl rounded-br-md bg-[#1c1c1e] px-3.5 py-2.5 text-[14px] leading-snug text-white">
+                <div className="max-w-[85%] rounded-2xl rounded-br-md bg-[#2c2c31] px-3.5 py-2.5 text-[14px] leading-snug text-white">
                   {c.chatUser}
                 </div>
               </div>
@@ -244,7 +255,7 @@ export function LandingPage() {
       </section>
 
       {/* Features */}
-      <section id="features" className="relative mx-auto max-w-6xl scroll-mt-20 px-5 py-16 md:py-24">
+      <section id="features" className="relative z-10 mx-auto max-w-6xl scroll-mt-20 px-5 py-16 md:py-24">
         <div className="max-w-2xl">
           <p className="text-[13px] font-medium uppercase tracking-[0.14em] text-white/45">{c.featuresKicker}</p>
           <h2 className="section-header mt-3 text-[30px] font-semibold tracking-[-0.03em] text-white md:text-[40px]">
@@ -254,7 +265,7 @@ export function LandingPage() {
         </div>
         <div className="mt-10 grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3">
           {c.features.map((f) => (
-            <article key={f.title} className="rounded-3xl border border-white/[0.08] bg-[#0c0c0e] p-6">
+            <article key={f.title} className="rounded-3xl border border-white/[0.08] bg-[#0b0b0d]/85 p-6 backdrop-blur-sm transition hover:border-white/[0.16]">
               <span className="inline-flex rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[12px] text-white/60">
                 {f.tag}
               </span>
@@ -267,7 +278,7 @@ export function LandingPage() {
 
 
       {/* Tools & Skills */}
-      <section id="tools" className="relative mx-auto max-w-6xl scroll-mt-20 px-5 py-16 md:py-24">
+      <section id="tools" className="relative z-10 mx-auto max-w-6xl scroll-mt-20 px-5 py-16 md:py-24">
         <div className="max-w-2xl">
           <p className="text-[13px] font-medium uppercase tracking-[0.14em] text-white/45">
             {locale === "fr" ? "Outils & Skills" : "Tools & Skills"}
@@ -283,7 +294,7 @@ export function LandingPage() {
         </div>
         <ul className="mt-10 grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-4">
           {XA1_SKILLS.map((skill) => (
-            <li key={skill.id} className="rounded-3xl border border-white/[0.08] bg-[#0c0c0e] p-5">
+            <li key={skill.id} className="rounded-3xl border border-white/[0.08] bg-[#0b0b0d]/85 p-5 backdrop-blur-sm transition hover:border-white/[0.16]">
               <div className="flex items-center justify-between">
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/[0.06] text-[16px]" aria-hidden="true">
                   {skill.icon}
@@ -305,9 +316,9 @@ export function LandingPage() {
         </ul>
       </section>
 
-      {/* iPhone actions */}
-      <section className="relative mx-auto max-w-6xl px-5 py-16 md:py-24">
-        <div className="rounded-[32px] border border-white/[0.08] bg-[#0c0c0e] p-6 sm:p-10 md:p-14">
+      {/* iOS actions */}
+      <section className="relative z-10 mx-auto max-w-6xl px-5 py-16 md:py-24">
+        <div className="rounded-[32px] border border-white/[0.08] bg-[#0b0b0d]/85 p-6 backdrop-blur-sm sm:p-10 md:p-14">
           <div className="grid gap-10 md:grid-cols-[1fr_1fr] md:gap-16">
             <div className="min-w-0">
               <p className="text-[13px] font-medium uppercase tracking-[0.14em] text-white/45">{c.stepsKicker}</p>
@@ -374,7 +385,7 @@ export function LandingPage() {
       </section>
 
       {/* Bottom CTA */}
-      <section className="relative mx-auto max-w-6xl px-5 pb-20 pt-8 text-center md:pb-28">
+      <section className="relative z-10 mx-auto max-w-6xl px-5 pb-20 pt-8 text-center md:pb-28">
         <h2 className="section-header text-[30px] font-semibold tracking-[-0.03em] text-white md:text-[40px]">{c.bottomTitle}</h2>
         <p className="mx-auto mt-3 max-w-md text-[16px] text-white/55">{c.bottomSub}</p>
         <Link

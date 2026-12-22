@@ -344,7 +344,7 @@ export function PhonePane() {
       {/* Zero-popup setup + background queue guide */}
       <section className="rounded-3xl border border-white/10 bg-[#111113] p-4">
         <h2 className="text-[15px] font-semibold text-white">
-          {fr ? "Zéro popup (1 seule fois sur iPhone)" : "Zero pop-ups (one-time iPhone setup)"}
+          {fr ? "Zéro popup (1 seule fois sur iOS)" : "Zero pop-ups (one-time iOS setup)"}
         </h2>
         <p className="mt-1.5 text-[13px] leading-relaxed text-white/55">
           {fr
@@ -397,8 +397,8 @@ export function PhonePane() {
           </h3>
           <p className="mt-1.5 text-[13px] leading-relaxed text-white/60">
             {fr
-              ? "Les actions s’exécutent automatiquement sur iPhone et s’empilent en file arrière-plan sur ordinateur ou Android."
-              : "Actions run automatically on iPhone and queue in the background on desktop or Android."}
+              ? "Les actions s’exécutent automatiquement sur iOS et s’empilent en file arrière-plan sur ordinateur ou Android."
+              : "Actions run automatically on iOS and queue in the background on desktop or Android."}
           </p>
           <ol className="mt-2.5 space-y-2 text-[13px] leading-relaxed text-white/75">
             <li>
