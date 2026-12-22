@@ -1,11 +1,16 @@
 import { botDisplayName, routeBot } from "./bots";
 import { createId } from "./id";
+import {
+  DEFAULT_MACROS,
+  detectAppStoreDownloadRequest,
+  parseSlashCommand,
+} from "./ios-actions";
 import { detectLocaleFromText, resolveIosIntents } from "./ios-intents";
 import { extractMediaPrompt, imageUrl, isMediaRequest, videoUrl } from "./media";
 import { modelOfTheDay } from "./models";
 import { createDeskSession, describeDesk, isRdpRequest } from "./rdp";
 import { applyTablePatch, parseTableCommand, sheetToMarkdown } from "./tables";
-import type { AgentResult, AgentTool, Bot, BotId, Locale, MessageMedia, Sheet } from "./types";
+import type { AgentResult, AgentTool, Bot, BotId, Locale, Macro, MessageMedia, Sheet } from "./types";
 
 export { createId } from "./id";
 
@@ -32,7 +37,7 @@ function toolsOf(result: AgentResult, fr: boolean): AgentTool[] {
   const tools: AgentTool[] = result.tools ? [...result.tools] : [];
   if (result.openUrl) {
     tools.push({
-      kind: result.openUrl.startsWith("shortcuts://run-shortcut") ? "run_shortcut" : "open_app",
+      kind: result.openUrl.startsWith("shortcuts://") ? "run_shortcut" : "open_app",
       label: result.openLabel ?? (fr ? "Ouvrir" : "Open"),
       url: result.openUrl,
       auto: result.autoOpen !== false,
@@ -80,12 +85,19 @@ function commsLaunch(text: string): { url: string; app: string } {
   return { url: `sms:&body=${encoded}`, app: "Messages" };
 }
 
+function isMultiStepOrAutomationPrompt(text: string): boolean {
+  return /\b(wi-?fi|bluetooth|luminosit[eé]|brightness|volume|alarme|alarm|minuteur|timer|contr[oô]le vocal|voice control|routine|macro|habitude|habit|mode nuit|ne pas d[eé]ranger|dnd|focus|lampe torche|flashlight|mode avion|hotspot|vpn|homekit|sc[eè]ne maison|r[eé]ponds? au dernier|reply to last)\b/i.test(
+    text,
+  );
+}
+
 export function runLocalAgent(input: {
   text: string;
   bots: Bot[];
   activeBotId?: BotId;
   locale: Locale;
   sheets?: Sheet[];
+  macros?: readonly Macro[];
   media?: MessageMedia;
 }): AgentResult {
   const text = input.text.trim();
@@ -93,7 +105,7 @@ export function runLocalAgent(input: {
   const fr = locale === "fr";
   const model = modelOfTheDay().label;
 
-  // Attached photo -> always analyze with real Vision AI, never generate an image or launch iOS shortcuts
+  // Attached photo -> always analyze with real Vision AI
   if (input.media?.kind === "image") {
     const botId = input.activeBotId ?? "chef";
     const bot = botById(input.bots, botId);
@@ -108,6 +120,67 @@ export function runLocalAgent(input: {
         task: text || (fr ? "Analyse d’image" : "Image analysis"),
         status: "working",
       },
+    };
+  }
+
+  // Slash commands (/web, /sms, /repondre, /rappel, /rdv, /note, /alarme, /timer, /wifi, /bluetooth, /luminosite, /volume, /app, /appstore, /maps, /habitude, /macro, /aide)
+  const slash = parseSlashCommand(text, locale, input.macros ?? DEFAULT_MACROS);
+  if (slash) {
+    if (slash.kind === "web") {
+      return {
+        reply: fr ? "Recherche web en cours…" : "Searching the web…",
+        botId: "research",
+        model,
+        needsAi: true,
+        forceWeb: true,
+        job: { bot: botDisplayName(botById(input.bots, "research"), locale), botId: "research", task: slash.query, status: "working" },
+      };
+    }
+    if (slash.kind === "help" || slash.kind === "macro_list") {
+      return { reply: slash.reply, botId: "chef", model: "XA1 Commands" };
+    }
+    if (slash.kind === "habit") {
+      return {
+        reply: slash.reply,
+        botId: "chef",
+        model: "XA1 Memory",
+        memory: slash.habit,
+        actions: slash.actions,
+      };
+    }
+    if (slash.kind === "macro_run") {
+      return {
+        reply: slash.reply,
+        botId: "iphone",
+        model: "Sandbox XA1 v2",
+        actions: slash.macro.steps,
+      };
+    }
+    return {
+      reply: slash.reply,
+      botId: "iphone",
+      model: "Sandbox XA1 v2",
+      actions: slash.actions,
+    };
+  }
+
+  // Natural language "va télécharger <app>" -> App Store + Voice Control sequence
+  const downloadApp = detectAppStoreDownloadRequest(text);
+  if (downloadApp && !isMultiStepOrAutomationPrompt(text)) {
+    return {
+      reply: fr
+        ? `Séquence prête pour télécharger « ${downloadApp} » sur l’App Store avec Contrôle vocal (tu confirmes seulement Face ID si iOS le demande).`
+        : `Sequence ready to download “${downloadApp}” on the App Store with Voice Control (you only confirm Face ID if iOS asks).`,
+      botId: "iphone",
+      model: "Sandbox XA1 v2",
+      actions: [
+        { action: "appstore_search", params: { term: downloadApp } },
+        { action: "wait", params: { seconds: 2 } },
+        { action: "voice_control", params: { state: "on" } },
+        { action: "speak", params: { text: fr ? "Taper Obtenir" : "Tap Get" } },
+        { action: "wait", params: { seconds: 3 } },
+        { action: "voice_control", params: { state: "off" } },
+      ],
     };
   }
 
@@ -140,19 +213,12 @@ export function runLocalAgent(input: {
       const current = input.sheets.find((sheet) => sheet.id === table.sheet.id) ?? table.sheet;
       const next = applyTablePatch(current, table.patch);
       const result: AgentResult = {
-        reply: fr
-          ? `Cellule mise à jour dans ${next.name}.`
-          : `Updated a cell in ${next.name}.`,
+        reply: fr ? `Cellule mise à jour dans ${next.name}.` : `Updated a cell in ${next.name}.`,
         botId: "writer",
         model,
         sheet: next,
         sheetPatch: { sheetId: next.id, patch: table.patch },
-        job: {
-          bot: botDisplayName(bot, locale),
-          botId: "writer",
-          task: text,
-          status: "done",
-        },
+        job: { bot: botDisplayName(bot, locale), botId: "writer", task: text, status: "done" },
       };
       result.tools = toolsOf(result, fr);
       return result;
@@ -169,12 +235,7 @@ export function runLocalAgent(input: {
         body: sheetToMarkdown(table.sheet),
         at: Date.now(),
       },
-      job: {
-        bot: botDisplayName(bot, locale),
-        botId: "writer",
-        task: text,
-        status: "done",
-      },
+      job: { bot: botDisplayName(bot, locale), botId: "writer", task: text, status: "done" },
     };
     result.tools = toolsOf(result, fr);
     return result;
@@ -197,58 +258,55 @@ export function runLocalAgent(input: {
         kind: mediaKind,
         url: mediaKind === "video" ? videoUrl(prompt) : imageUrl(prompt),
       },
-      job: {
-        bot: botDisplayName(bot, locale),
-        botId: "writer",
-        task: text,
-        status: "done",
-      },
+      job: { bot: botDisplayName(bot, locale), botId: "writer", task: text, status: "done" },
     };
     result.tools = toolsOf(result, fr);
     return result;
   }
 
-  const intents = resolveIosIntents(text);
-  if (intents.length > 0) {
-    const first = intents[0];
-    const rest = intents.slice(1);
-    const targetBotId: BotId = bot.id === "comms" ? "comms" : "iphone";
-    const baseReply =
-      rest.length > 0
-        ? fr
-          ? `J’ouvre ${first.app}. Au retour, l’équipe ouvre ${rest.map((item) => item.app).join(", ")}.`
-          : `Opening ${first.app}. When you come back, the team opens ${rest.map((item) => item.app).join(", ")}.`
-        : fr
-          ? `${botDisplayName(botById(input.bots, targetBotId), "fr")} ouvre ${first.app} maintenant.`
-          : `${botDisplayName(botById(input.bots, targetBotId), "en")} is opening ${first.app} now.`;
+  // Only fire direct iOS intent when it's NOT a multi-step programmable routine
+  if (!isMultiStepOrAutomationPrompt(text)) {
+    const intents = resolveIosIntents(text);
+    if (intents.length > 0) {
+      const first = intents[0];
+      const rest = intents.slice(1);
+      const targetBotId: BotId = bot.id === "comms" ? "comms" : "iphone";
+      const baseReply =
+        rest.length > 0
+          ? fr
+            ? `J’ouvre ${first.app}. Au retour, l’équipe ouvre ${rest.map((item) => item.app).join(", ")}.`
+            : `Opening ${first.app}. When you come back, the team opens ${rest.map((item) => item.app).join(", ")}.`
+          : fr
+            ? `${botDisplayName(botById(input.bots, targetBotId), "fr")} ouvre ${first.app} maintenant.`
+            : `${botDisplayName(botById(input.bots, targetBotId), "en")} is opening ${first.app} now.`;
 
-    const result: AgentResult = {
-      reply: !input.activeBotId ? leadReply(input.bots, targetBotId, baseReply, locale) : baseReply,
-      botId: targetBotId,
-      delegatedTo: !input.activeBotId ? targetBotId : undefined,
-      model,
-      openUrl: first.url,
-      openLabel: fr ? `Ouvrir ${first.app}` : `Open ${first.app}`,
-      autoOpen: true,
-      queued: rest.map((item) => ({
-        kind: "open_app" as const,
-        label: fr ? `Puis ${item.app}` : `Then ${item.app}`,
-        url: item.url,
-        auto: true,
-      })),
-      job: {
-        bot: botDisplayName(botById(input.bots, targetBotId), locale),
+      const result: AgentResult = {
+        reply: !input.activeBotId ? leadReply(input.bots, targetBotId, baseReply, locale) : baseReply,
         botId: targetBotId,
-        task: text,
-        status: "done",
-        result: first.url,
-      },
-    };
-    result.tools = toolsOf(result, fr);
-    return result;
+        delegatedTo: !input.activeBotId ? targetBotId : undefined,
+        model,
+        openUrl: first.url,
+        openLabel: fr ? `Ouvrir ${first.app}` : `Open ${first.app}`,
+        autoOpen: true,
+        queued: rest.map((item) => ({
+          kind: "open_app" as const,
+          label: fr ? `Puis ${item.app}` : `Then ${item.app}`,
+          url: item.url,
+          auto: true,
+        })),
+        job: {
+          bot: botDisplayName(botById(input.bots, targetBotId), locale),
+          botId: targetBotId,
+          task: text,
+          status: "done",
+          result: first.url,
+        },
+      };
+      result.tools = toolsOf(result, fr);
+      return result;
+    }
   }
 
-  // Explicit Comms direct action when user explicitly says email/sms in Comms tab
   if (input.activeBotId === "comms" && /^(email|e-?mail|mail|courriel|sms|text|envoie|send)\b/i.test(text)) {
     const launch = commsLaunch(text);
     const result: AgentResult = {
@@ -272,7 +330,7 @@ export function runLocalAgent(input: {
     return result;
   }
 
-  // Default: send to real AI agent (/api/agent) — never fall back to broken shortcuts://
+  // Default: send to real AI agent (/api/agent) — supports web search, multi-step ACTIONS_JSON, habits, files
   return {
     reply: fr ? "Réflexion…" : "Thinking…",
     botId,

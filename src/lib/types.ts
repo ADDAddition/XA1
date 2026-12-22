@@ -30,6 +30,26 @@ export type MessageMedia = {
   url: string;
 };
 
+export type IosActionStep = {
+  action: string;
+  params: Record<string, string | number | boolean>;
+};
+
+export type WebSource = {
+  title: string;
+  url: string;
+  snippet?: string;
+};
+
+export type Macro = {
+  id: string;
+  name: string;
+  nameEn?: string;
+  icon: string;
+  builtin?: boolean;
+  steps: IosActionStep[];
+};
+
 export type Message = {
   id: string;
   role: MessageRole;
@@ -40,6 +60,8 @@ export type Message = {
   model?: string;
   tools?: AgentTool[];
   media?: MessageMedia;
+  actions?: IosActionStep[];
+  sources?: WebSource[];
   sheetId?: string;
   queued?: AgentTool[];
 };
@@ -137,6 +159,7 @@ export type WorkspaceState = {
   desks: DeskSession[];
   sheets: Sheet[];
   queue: QueuedAction[];
+  macros: Macro[];
   alwaysOn: boolean;
   locale: Locale;
 };
@@ -168,9 +191,12 @@ export type AgentResult = {
   file?: DeskFile;
   tools?: AgentTool[];
   media?: MessageMedia;
+  actions?: IosActionStep[];
+  sources?: WebSource[];
   model?: string;
   autoOpen?: boolean;
   needsAi?: boolean;
+  forceWeb?: boolean;
   queued?: AgentTool[];
 };
 

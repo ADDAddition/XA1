@@ -12,8 +12,9 @@ import {
   type ReactNode,
 } from "react";
 import { runLocalAgent, createId } from "./agent";
-import { botDisplayName, createDefaultBots } from "./bots";
+import { createDefaultBots } from "./bots";
 import { STORAGE_KEYS } from "./constants";
+import { DEFAULT_MACROS, sanitizeActionSteps } from "./ios-actions";
 import { extractMemory, mergeMemory } from "./memory";
 import { askOllama, readOllama, shouldAskOllama, writeOllama } from "./ollama";
 import { enqueueActions, nextQueuedAction } from "./pending";
@@ -22,13 +23,16 @@ import type {
   AgentResult,
   BotId,
   DeskSession,
+  IosActionStep,
   Job,
   JobStatus,
   Locale,
+  Macro,
   Message,
   OllamaConfig,
   Sheet,
   TablePatch,
+  WebSource,
   WorkspaceState,
 } from "./types";
 import { assertNever } from "./types";
@@ -49,8 +53,33 @@ export type WorkspaceApi = {
   toggleAlwaysOn: () => void;
   setOllama: (config: OllamaConfig) => void;
   addFile: (file: { name: string; body: string }) => void;
+  addMacro: (macro: { name: string; icon?: string; steps: IosActionStep[] }) => void;
+  deleteMacro: (id: string) => void;
+  importMacros: (rawJson: string) => number;
+  addHabit: (habit: string) => void;
+  removeHabit: (id: string) => void;
   reset: () => void;
 };
+
+function mergeMacros(saved: unknown): Macro[] {
+  const custom: Macro[] = [];
+  if (Array.isArray(saved)) {
+    for (const item of saved) {
+      if (!item || typeof item !== "object") continue;
+      const rec = item as Partial<Macro>;
+      if (rec.builtin) continue;
+      const steps = sanitizeActionSteps(rec.steps);
+      if (!rec.name || steps.length === 0) continue;
+      custom.push({
+        id: String(rec.id || createId("mac")),
+        name: String(rec.name).slice(0, 80),
+        icon: String(rec.icon || "⚡").slice(0, 4),
+        steps,
+      });
+    }
+  }
+  return [...custom, ...DEFAULT_MACROS];
+}
 
 function emptyState(locale: Locale): WorkspaceState {
   return {
@@ -62,6 +91,7 @@ function emptyState(locale: Locale): WorkspaceState {
     desks: [],
     sheets: [],
     queue: [],
+    macros: [...DEFAULT_MACROS],
     alwaysOn: true,
     locale,
   };
@@ -87,6 +117,7 @@ function loadState(locale: Locale): WorkspaceState {
       ...parsed,
       sheets: Array.isArray(parsed.sheets) ? parsed.sheets : [],
       queue: Array.isArray(parsed.queue) ? parsed.queue : [],
+      macros: mergeMacros(parsed.macros),
       locale: parsed.locale || locale,
     };
   } catch {
@@ -118,6 +149,8 @@ function applyLocal(
     model: local.model,
     tools: local.tools,
     media: local.media,
+    actions: local.actions,
+    sources: local.sources,
     sheetId: local.sheet?.id,
     queued: local.queued,
   };
@@ -183,6 +216,9 @@ function updateBotReply(
     openUrl?: string | null;
     openLabel?: string;
     media?: Message["media"] | null;
+    actions?: IosActionStep[];
+    sources?: WebSource[];
+    habits?: string[];
   },
 ): WorkspaceState {
   const apply = (message: Message): Message =>
@@ -194,11 +230,21 @@ function updateBotReply(
           openUrl: patch.openUrl ?? message.openUrl,
           openLabel: patch.openLabel ?? message.openLabel,
           media: patch.media ?? message.media,
+          actions: patch.actions && patch.actions.length > 0 ? patch.actions : message.actions,
+          sources: patch.sources && patch.sources.length > 0 ? patch.sources : message.sources,
         }
       : message;
 
+  let nextMemory = current.memory;
+  if (patch.habits && patch.habits.length > 0) {
+    for (const h of patch.habits) {
+      nextMemory = mergeMemory(nextMemory, h);
+    }
+  }
+
   return {
     ...current,
+    memory: nextMemory,
     chat: current.chat.map(apply),
     bots: current.bots.map((bot) => {
       const has = bot.log.some((m) => m.id === botMessageId);
@@ -226,15 +272,50 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const initialLocale = readLocale();
+    let loaded = loadState(initialLocale);
+
+    // Handle x-callback-url return from Sandbox XA1 (?xa1_result=...)
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const result = params.get("xa1_result");
+      if (result) {
+        const steps = params.get("xa1_steps");
+        const fr = (loaded.locale || initialLocale) === "fr";
+        const text =
+          result === "ok"
+            ? fr
+              ? `Sandbox XA1 terminé sur ton iPhone${steps ? ` (${steps} étapes)` : ""}.`
+              : `Sandbox XA1 finished on your iPhone${steps ? ` (${steps} steps)` : ""}.`
+            : result === "cancelled"
+              ? fr
+                ? "Exécution Sandbox XA1 annulée sur iPhone."
+                : "Sandbox XA1 execution cancelled on iPhone."
+              : fr
+                ? `Retour Sandbox XA1 : ${result.slice(0, 300)}`
+                : `Sandbox XA1 return: ${result.slice(0, 300)}`;
+        loaded = {
+          ...loaded,
+          chat: [
+            ...loaded.chat,
+            { id: createId("m"), role: "bot", text, at: Date.now(), model: "Sandbox XA1" },
+          ],
+        };
+        params.delete("xa1_result");
+        params.delete("xa1_steps");
+        const cleanQuery = params.toString();
+        const nextUrl = window.location.pathname + (cleanQuery ? `?${cleanQuery}` : "");
+        window.history.replaceState({}, "", nextUrl);
+      }
+    }
+
     setLocaleState(initialLocale);
-    setState(loadState(initialLocale));
+    setState(loaded);
     setReady(true);
   }, []);
 
   useEffect(() => {
     if (!ready) return;
     try {
-      // Avoid blowing up localStorage quota with huge base64 images
       const serializable: WorkspaceState = {
         ...state,
         chat: state.chat.slice(-60).map((m) =>
@@ -320,6 +401,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         activeBotId: botId,
         locale: activeLocale,
         sheets: snapshot.sheets,
+        macros: snapshot.macros,
         media,
       });
 
@@ -339,8 +421,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
       if (!local.needsAi) return;
 
-      // Optional local Ollama when user explicitly armed it (text only)
-      if (!media && shouldAskOllama(localAction, ollama)) {
+      if (!media && !local.forceWeb && shouldAskOllama(localAction, ollama)) {
         const ollamaReply = await askOllama({
           config: ollama,
           prompt: userMessage.text,
@@ -355,7 +436,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      // Real cloud AI agent (/api/agent)
       const history = snapshot.chat
         .slice(-10)
         .filter((m) => m.role === "user" || m.role === "bot")
@@ -373,7 +453,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             history,
             locale: activeLocale,
             botId: botId ?? local.botId,
-            memory: snapshot.memory.slice(0, 10).map((m) => m.text),
+            forceWeb: Boolean(local.forceWeb),
+            memory: snapshot.memory.slice(0, 15).map((m) => m.text),
             files: snapshot.files.slice(0, 4).map((f) => ({ name: f.name, body: f.body })),
             image: media?.kind === "image" && media.url.startsWith("data:image/") ? media.url : undefined,
           }),
@@ -384,7 +465,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           model?: string;
           open?: string | null;
           media?: Message["media"] | null;
-          error?: string;
+          actions?: IosActionStep[];
+          sources?: WebSource[];
+          habits?: string[];
         };
 
         const replyText =
@@ -400,6 +483,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             openUrl: data.open ?? null,
             openLabel: data.open ? (activeLocale === "fr" ? "Ouvrir" : "Open") : undefined,
             media: data.media ?? null,
+            actions: sanitizeActionSteps(data.actions),
+            sources: Array.isArray(data.sources) ? data.sources : [],
+            habits: Array.isArray(data.habits) ? data.habits : [],
           }),
         );
       } catch {
@@ -468,6 +554,73 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const addMacro = useCallback((macro: { name: string; icon?: string; steps: IosActionStep[] }) => {
+    const cleanSteps = sanitizeActionSteps(macro.steps);
+    if (cleanSteps.length === 0) return;
+    const item: Macro = {
+      id: createId("mac"),
+      name: macro.name.trim().slice(0, 80) || "Macro XA1",
+      icon: macro.icon || "⚡",
+      steps: cleanSteps,
+    };
+    setState((current) => ({
+      ...current,
+      macros: [item, ...current.macros].slice(0, 40),
+    }));
+  }, []);
+
+  const deleteMacro = useCallback((id: string) => {
+    setState((current) => ({
+      ...current,
+      macros: current.macros.filter((m) => m.id !== id || m.builtin),
+    }));
+  }, []);
+
+  const importMacros = useCallback((rawJson: string): number => {
+    try {
+      const parsed = JSON.parse(rawJson) as unknown;
+      const list = Array.isArray(parsed) ? parsed : [parsed];
+      const added: Macro[] = [];
+      for (const item of list) {
+        if (!item || typeof item !== "object") continue;
+        const rec = item as Partial<Macro>;
+        const steps = sanitizeActionSteps(rec.steps);
+        if (steps.length === 0) continue;
+        added.push({
+          id: createId("mac"),
+          name: String(rec.name || "Macro importée").slice(0, 80),
+          icon: String(rec.icon || "⚡").slice(0, 4),
+          steps,
+        });
+      }
+      if (added.length > 0) {
+        setState((current) => ({
+          ...current,
+          macros: [...added, ...current.macros].slice(0, 40),
+        }));
+      }
+      return added.length;
+    } catch {
+      return 0;
+    }
+  }, []);
+
+  const addHabit = useCallback((habit: string) => {
+    const clean = habit.trim();
+    if (!clean) return;
+    setState((current) => ({
+      ...current,
+      memory: mergeMemory(current.memory, clean),
+    }));
+  }, []);
+
+  const removeHabit = useCallback((id: string) => {
+    setState((current) => ({
+      ...current,
+      memory: current.memory.filter((m) => m.id !== id),
+    }));
+  }, []);
+
   const toggleAlwaysOn = useCallback(() => {
     setState((current) => ({ ...current, alwaysOn: !current.alwaysOn }));
   }, []);
@@ -491,6 +644,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       toggleAlwaysOn,
       setOllama,
       addFile,
+      addMacro,
+      deleteMacro,
+      importMacros,
+      addHabit,
+      removeHabit,
       reset,
     }),
     [
@@ -507,6 +665,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       toggleAlwaysOn,
       setOllama,
       addFile,
+      addMacro,
+      deleteMacro,
+      importMacros,
+      addHabit,
+      removeHabit,
       reset,
     ],
   );

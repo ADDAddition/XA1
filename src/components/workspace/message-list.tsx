@@ -2,7 +2,9 @@
 
 import { useEffect, useRef } from "react";
 import type { ChatStarter } from "@/lib/starters";
+import { useOptionalWorkspace } from "@/lib/store";
 import type { Message } from "@/lib/types";
+import { ActionCard } from "./action-card";
 
 export function MessageList({
   messages,
@@ -16,6 +18,8 @@ export function MessageList({
   onStarter?: (text: string) => void;
 }) {
   const endRef = useRef<HTMLDivElement>(null);
+  const ws = useOptionalWorkspace();
+  const locale = ws?.locale ?? "en";
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -50,7 +54,7 @@ export function MessageList({
         return (
           <div key={message.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
             <div
-              className={`max-w-[84%] px-3.5 py-2.5 text-[17px] leading-snug whitespace-pre-wrap ${
+              className={`max-w-[88%] px-3.5 py-2.5 text-[16px] leading-snug whitespace-pre-wrap ${
                 mine
                   ? "rounded-[20px] rounded-br-md bg-[#0a84ff] text-white"
                   : "rounded-[20px] rounded-bl-md bg-[#1c1c1e] text-white"
@@ -68,6 +72,32 @@ export function MessageList({
                 ) : (
                   <img src={message.media.url} alt="" className="mt-2 w-full rounded-2xl" />
                 )
+              ) : null}
+              {message.actions && message.actions.length > 0 ? (
+                <ActionCard
+                  steps={message.actions}
+                  locale={locale}
+                  onSaveMacro={
+                    ws
+                      ? (name, steps) => ws.addMacro({ name, icon: "⚡", steps })
+                      : undefined
+                  }
+                />
+              ) : null}
+              {message.sources && message.sources.length > 0 ? (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {message.sources.slice(0, 5).map((source, idx) => (
+                    <a
+                      key={`${source.url}-${idx}`}
+                      href={source.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="max-w-full truncate rounded-full border border-white/12 bg-black/40 px-2.5 py-1 text-[11px] text-[#64d2ff]"
+                    >
+                      🌐 {source.title || source.url}
+                    </a>
+                  ))}
+                </div>
               ) : null}
               {message.openUrl ? (
                 <a

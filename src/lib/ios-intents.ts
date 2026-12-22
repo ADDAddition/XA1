@@ -177,7 +177,7 @@ export function resolveIosIntent(raw: string): IosIntent | null {
     };
   }
 
-  if (/\b(ouvre safari|open safari|cherche sur le web|search the web)\b/i.test(low)) {
+  if (/\b(ouvre safari|open safari)\b/i.test(low)) {
     const query = after(text, /^.*?\b(safari|web|cherche|search)\b\s*(sur|on|for)?\s*/i);
     return {
       app: "Safari",

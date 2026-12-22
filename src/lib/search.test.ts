@@ -14,6 +14,7 @@ describe("searchWorkspace", () => {
       desks: [],
       sheets: [],
       queue: [],
+    macros: [],
       alwaysOn: true,
       locale: "fr",
     };
