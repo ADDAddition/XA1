@@ -1,0 +1,13 @@
+.next
+node_modules
+out
+dist
+.DS_Store
+*.log
+.env
+.env.local
+coverage
+.vercel
+next-env.d.ts
+tsconfig.tsbuildinfo
+.wrangler/
