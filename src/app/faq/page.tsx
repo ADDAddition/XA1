@@ -77,7 +77,7 @@ const FAQS = {
 
 export default function FaqPage() {
   const { locale } = useLocale();
-  const items = FAQS[locale];
+  const items = (FAQS as unknown as Record<string, { q: string; a: string }[]>)[locale] ?? FAQS.en;
 
   return (
     <div className="min-h-screen bg-black text-white">

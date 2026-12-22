@@ -1,4 +1,5 @@
 "use client";
+import { detectBrowserLocale, resolveInitialLocale, saveLocaleChoice } from "./locales";
 
 import {
   createContext,
@@ -57,6 +58,8 @@ export type WorkspaceApi = {
   locale: Locale;
   ollama: OllamaConfig;
   setLocale: (locale: Locale) => void;
+  setLocaleAuto: () => void;
+  localeMode: "auto" | "manual";
   send: (text: string, botId?: BotId, media?: Message["media"], options?: { voice?: boolean }) => Promise<void>;
   runQueued: () => void;
   addDesk: (desk: DeskSession) => void;
@@ -117,9 +120,7 @@ function emptyState(locale: Locale): WorkspaceState {
 }
 
 function readLocale(): Locale {
-  if (typeof window === "undefined") return "en";
-  const stored = window.localStorage.getItem(STORAGE_KEYS.locale);
-  return stored === "fr" ? "fr" : "en";
+  return resolveInitialLocale().locale;
 }
 
 function loadState(locale: Locale): WorkspaceState {
@@ -137,7 +138,7 @@ function loadState(locale: Locale): WorkspaceState {
       sheets: Array.isArray(parsed.sheets) ? parsed.sheets : [],
       queue: Array.isArray(parsed.queue) ? parsed.queue : [],
       macros: mergeMacros(parsed.macros),
-      locale: parsed.locale || locale,
+      locale,
     };
   } catch {
     return emptyState(locale);
@@ -292,6 +293,7 @@ function updateBotReply(
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>("en");
+  const [localeMode, setLocaleMode] = useState<"auto" | "manual">("auto");
   const [state, setState] = useState<WorkspaceState>(() => emptyState("en"));
   const [ollama, setOllamaState] = useState<OllamaConfig>(readOllama);
   const [ready, setReady] = useState(false);
@@ -299,7 +301,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   stateRef.current = state;
 
   useEffect(() => {
-    const initialLocale = readLocale();
+    const initial = resolveInitialLocale();
+    const initialLocale = initial.locale;
+    setLocaleMode(initial.mode);
     let loaded = loadState(initialLocale);
 
     // Handle x-callback-url return from Sandbox XA1 (?xa1_result=...)
@@ -357,7 +361,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         })),
       };
       window.localStorage.setItem(STORAGE_KEYS.state, JSON.stringify(serializable));
-      window.localStorage.setItem(STORAGE_KEYS.locale, locale);
     } catch {
       // ignore quota errors
     }
@@ -398,6 +401,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, [ready, runQueued]);
 
   const setLocale = useCallback((next: Locale) => {
+    saveLocaleChoice(next);
+    setLocaleMode("manual");
+    setLocaleState(next);
+    setState((current) => ({ ...current, locale: next }));
+  }, []);
+  const setLocaleAuto = useCallback(() => {
+    saveLocaleChoice("auto");
+    setLocaleMode("auto");
+    const next = detectBrowserLocale();
     setLocaleState(next);
     setState((current) => ({ ...current, locale: next }));
   }, []);
@@ -738,6 +750,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       locale,
       ollama,
       setLocale,
+      setLocaleAuto,
+      localeMode,
       send,
       runQueued,
       addDesk,
@@ -762,6 +776,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       locale,
       ollama,
       setLocale,
+      setLocaleAuto,
+      localeMode,
       send,
       runQueued,
       addDesk,

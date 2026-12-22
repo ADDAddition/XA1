@@ -1,4 +1,6 @@
 "use client";
+import { ui } from "@/lib/ui-strings";
+import { LanguagePicker } from "@/components/site/language-picker";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -8,7 +10,7 @@ import { WORKSPACE_TABS } from "@/lib/pager";
 import { agentOnIsLive } from "@/lib/pending";
 import { chatStarters } from "@/lib/starters";
 import { useWorkspace } from "@/lib/store";
-import type { BotId, Message, ModelMode, WorkspaceTab } from "@/lib/types";
+import type { BotId, Locale, Message, ModelMode, WorkspaceTab } from "@/lib/types";
 import { assertNever } from "@/lib/types";
 import { Composer } from "./composer";
 import { MessageList } from "./message-list";
@@ -25,6 +27,20 @@ const MODEL_MODES: { id: ModelMode; fr: string; en: string }[] = [
   { id: "fast", fr: "Rapide", en: "Fast" },
   { id: "direct", fr: "Direct", en: "Direct" },
 ];
+
+function modeLabel(m: { id: string; fr: string; en: string }, locale: Locale): string {
+  if (locale === "fr") return m.fr;
+  if (locale !== "en") {
+    const map: Record<string, Partial<Record<string, string>>> = {
+      reasoning: { es: "Razonamiento", pt: "Raciocínio", de: "Denken", it: "Ragionamento", ar: "التفكير", zh: "推理", ja: "推論", ko: "추론", ru: "Рассуждение", nl: "Redeneren", tr: "Akıl yürütme", hi: "तर्क" },
+      fast: { es: "Rápido", pt: "Rápido", de: "Schnell", it: "Rapido", ar: "سريع", zh: "快速", ja: "高速", ko: "빠름", ru: "Быстро", nl: "Snel", tr: "Hızlı", hi: "तेज़" },
+      code: { ar: "برمجة", zh: "代码", ja: "コード", ko: "코드", ru: "Код", hi: "कोड" },
+    };
+    const v = map[m.id]?.[locale];
+    if (v) return v;
+  }
+  return m.en;
+}
 
 function botStarters(botId: BotId, fr: boolean) {
   const map: Record<BotId, { fr: string[]; en: string[] }> = {
@@ -46,6 +62,8 @@ export function WorkspaceApp() {
     state,
     locale,
     setLocale,
+    setLocaleAuto,
+    localeMode,
     send,
     toggleAlwaysOn,
     setModelMode,
@@ -120,7 +138,7 @@ export function WorkspaceApp() {
           </div>
 
           <div className="flex min-w-0 flex-1 justify-center">
-            <ModeMenu mode={modelMode} modes={MODEL_MODES} fr={fr} onChange={setModelMode} />
+            <ModeMenu mode={modelMode} modes={MODEL_MODES} locale={locale} onChange={setModelMode} />
           </div>
 
           <div className="flex shrink-0 items-center gap-0.5">
@@ -129,8 +147,8 @@ export function WorkspaceApp() {
               type="button"
               onClick={toggleThinking}
               aria-pressed={thinkingOn}
-              aria-label={fr ? "Réflexion & actions" : "Thinking & actions"}
-              title={fr ? "Afficher la réflexion et les outils" : "Show thinking and tools"}
+              aria-label={ui(locale, "thinkingActions")}
+              title={ui(locale, "showThinking")}
               className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
                 thinkingOn ? "bg-white/[0.08] text-white/90" : "text-white/40 hover:text-white/70"
               }`}
@@ -141,14 +159,7 @@ export function WorkspaceApp() {
                 <path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2V16h5v-.2c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3Z" />
               </svg>
             </button>
-            <button
-              type="button"
-              onClick={() => setLocale(locale === "en" ? "fr" : "en")}
-              aria-label={fr ? "Passer en anglais" : "Switch to French"}
-              className="flex h-8 min-w-8 items-center justify-center rounded-full px-1.5 text-[12px] font-medium text-white/60 transition hover:bg-white/[0.06] hover:text-white"
-            >
-              {locale.toUpperCase()}
-            </button>
+            <LanguagePicker locale={locale} mode={localeMode} onPick={setLocale} onAuto={setLocaleAuto} />
           </div>
         </div>
       </header>
@@ -252,7 +263,7 @@ export function WorkspaceApp() {
                         }}
                         className="shrink-0 rounded-full bg-[#0a84ff] px-3 py-1 text-[12px] font-semibold text-white"
                       >
-                        {fr ? "Analyser avec l’IA" : "Analyze with AI"}
+                        {ui(locale, "analyzeWithAi")}
                       </button>
                     </div>
                     <pre className="mt-2 overflow-auto text-[12px] text-white/55">
@@ -376,12 +387,12 @@ function TabIcon({ name }: { name: WorkspaceTab }) {
 function ModeMenu({
   mode,
   modes,
-  fr,
+  locale,
   onChange,
 }: {
   mode: ModelMode;
   modes: { id: ModelMode; fr: string; en: string }[];
-  fr: boolean;
+  locale: Locale;
   onChange: (mode: ModelMode) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -413,10 +424,10 @@ function ModeMenu({
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={fr ? "Mode IA" : "AI mode"}
+        aria-label={ui(locale, "aiMode")}
         className="inline-flex h-8 items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 text-[13px] font-medium text-white/85 transition hover:bg-white/[0.08]"
       >
-        {fr ? current.fr : current.en}
+        {modeLabel(current, locale)}
         <svg
           width="12"
           height="12"
@@ -435,7 +446,7 @@ function ModeMenu({
       {open ? (
         <div
           role="listbox"
-          aria-label={fr ? "Mode IA" : "AI mode"}
+          aria-label={ui(locale, "aiMode")}
           className="absolute left-1/2 top-[calc(100%+6px)] z-30 w-44 -translate-x-1/2 overflow-hidden rounded-2xl border border-white/[0.1] bg-[#141418]/98 p-1 shadow-[0_18px_50px_rgba(0,0,0,0.6)] backdrop-blur-xl"
         >
           {modes.map((m) => {
@@ -454,7 +465,7 @@ function ModeMenu({
                   active ? "bg-white/[0.08] text-white" : "text-white/70 hover:bg-white/[0.05] hover:text-white"
                 }`}
               >
-                {fr ? m.fr : m.en}
+                {modeLabel(m, locale)}
                 {active ? (
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M5 12l5 5 9-10" />

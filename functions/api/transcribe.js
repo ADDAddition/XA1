@@ -19,14 +19,12 @@ export async function onRequestPost(context) {
   }
   try {
     let audioBase64 = "";
-    let language;
     const ct = (context.request.headers.get("content-type") || "").toLowerCase();
     if (ct.includes("application/json")) {
       const body = await context.request.json().catch(() => ({}));
       audioBase64 = String(body.audio || "")
         .replace(/^data:[^,]*;base64,/i, "")
         .replace(/\s+/g, "");
-      if (body.locale === "fr" || body.locale === "en") language = body.locale;
       if (audioBase64.length > Math.ceil((MAX_BYTES * 4) / 3)) {
         return Response.json({ ok: false, error: "audio too large" }, { status: 413 });
       }
@@ -34,14 +32,12 @@ export async function onRequestPost(context) {
       const buf = new Uint8Array(await context.request.arrayBuffer());
       if (buf.byteLength > MAX_BYTES) return Response.json({ ok: false, error: "audio too large" }, { status: 413 });
       audioBase64 = bytesToBase64(buf);
-      const lang = (context.request.headers.get("x-xa1-locale") || "").toLowerCase();
-      if (lang === "fr" || lang === "en") language = lang;
     }
     if (!audioBase64 || audioBase64.length < 64) return Response.json({ ok: false, error: "missing audio" }, { status: 400 });
     const res = await context.env.AI.run(WHISPER_MODEL, {
       audio: audioBase64,
       task: "transcribe",
-      ...(language ? { language } : {}),
+      // no language: Whisper Large v3 Turbo auto-detects the spoken language
     });
     const text = String(res?.text || "").replace(/\s+/g, " ").trim();
     return Response.json({ ok: true, text, model: "Whisper Large v3 Turbo" });

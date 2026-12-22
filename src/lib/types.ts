@@ -1,4 +1,18 @@
-export type Locale = "en" | "fr";
+export type Locale =
+  | "en"
+  | "fr"
+  | "es"
+  | "pt"
+  | "de"
+  | "it"
+  | "ar"
+  | "zh"
+  | "ja"
+  | "ko"
+  | "ru"
+  | "nl"
+  | "tr"
+  | "hi";
 
 export type ModelMode = "auto" | "reasoning" | "code" | "fast" | "direct";
 

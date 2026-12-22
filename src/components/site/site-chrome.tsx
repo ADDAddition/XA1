@@ -1,4 +1,5 @@
 "use client";
+import { LanguagePicker } from "./language-picker";
 
 import Link from "next/link";
 import { STRIPE_CHECKOUT_URL } from "@/lib/constants";
@@ -19,28 +20,8 @@ function Logo() {
 }
 
 function LanguageSwitch() {
-  const { locale, setLocale } = useLocale();
-  return (
-    <div
-      className="flex shrink-0 items-center rounded-full border border-white/10 bg-white/[0.04] p-0.5 text-xs font-medium"
-      role="group"
-      aria-label="Langue / Language"
-    >
-      {(["fr", "en"] as const).map((l) => (
-        <button
-          key={l}
-          type="button"
-          onClick={() => setLocale(l)}
-          aria-pressed={locale === l}
-          className={`rounded-full px-2.5 py-1 uppercase transition ${
-            locale === l ? "bg-white text-black" : "text-white/60 hover:text-white"
-          }`}
-        >
-          {l}
-        </button>
-      ))}
-    </div>
-  );
+  const { locale, mode, setLocale, setAuto } = useLocale();
+  return <LanguagePicker locale={locale} mode={mode} onPick={setLocale} onAuto={setAuto} />;
 }
 
 export function SiteHeader() {
@@ -48,7 +29,7 @@ export function SiteHeader() {
   const copy = (key: Parameters<typeof t>[1]) => t(locale, key);
   const links = [
     ["/", copy("navHome")],
-    ["/app", NAV[locale].app],
+    ["/app", ((NAV as unknown as Record<string, { app: string; affiliate: string }>)[locale] ?? NAV.en).app],
     ["/contact", copy("navContact")],
   ] as const;
 
@@ -105,7 +86,7 @@ export function SiteFooter() {
             {copy("navHome")}
           </Link>
           <Link href="/app" className="hover:text-white">
-            {NAV[locale].app}
+            {((NAV as unknown as Record<string, { app: string; affiliate: string }>)[locale] ?? NAV.en).app}
           </Link>
           <Link href="/contact" className="hover:text-white">
             {copy("navContact")}
@@ -117,7 +98,7 @@ export function SiteFooter() {
             {copy("navLegal")}
           </Link>
           <Link href="/affiliate" className="hover:text-white">
-            {NAV[locale].affiliate}
+            {((NAV as unknown as Record<string, { app: string; affiliate: string }>)[locale] ?? NAV.en).affiliate}
           </Link>
           <a href={STRIPE_CHECKOUT_URL} className="hover:text-white">
             {copy("pricingCta")}

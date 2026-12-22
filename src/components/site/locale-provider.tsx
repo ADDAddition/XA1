@@ -9,36 +9,41 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { STORAGE_KEYS } from "@/lib/constants";
 import type { Locale } from "@/lib/types";
+import { detectBrowserLocale, resolveInitialLocale, saveLocaleChoice } from "@/lib/locales";
 
 type LocaleApi = {
   locale: Locale;
   setLocale: (locale: Locale) => void;
+  mode: "auto" | "manual";
+  setAuto: () => void;
 };
 
 const LocaleContext = createContext<LocaleApi | null>(null);
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>("en");
+  const [mode, setMode] = useState<"auto" | "manual">("auto");
 
   useEffect(() => {
-    const stored = window.localStorage.getItem(STORAGE_KEYS.locale);
-    if (stored === "fr" || stored === "en") {
-      setLocaleState(stored);
-      return;
-    }
-    if (navigator.language.toLowerCase().startsWith("fr")) {
-      setLocaleState("fr");
-    }
+    const initial = resolveInitialLocale();
+    setLocaleState(initial.locale);
+    setMode(initial.mode);
   }, []);
 
   const setLocale = useCallback((next: Locale) => {
     setLocaleState(next);
-    window.localStorage.setItem(STORAGE_KEYS.locale, next);
+    setMode("manual");
+    saveLocaleChoice(next);
   }, []);
 
-  const value = useMemo(() => ({ locale, setLocale }), [locale, setLocale]);
+  const setAuto = useCallback(() => {
+    saveLocaleChoice("auto");
+    setMode("auto");
+    setLocaleState(detectBrowserLocale());
+  }, []);
+
+  const value = useMemo(() => ({ locale, setLocale, mode, setAuto }), [locale, setLocale, mode, setAuto]);
 
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
 }

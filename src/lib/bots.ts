@@ -1,4 +1,4 @@
-import type { Bot, BotId } from "./types";
+import type { Bot, BotId, Locale } from "./types";
 
 type BotSeed = Omit<Bot, "last" | "lastAt" | "log">;
 
@@ -82,11 +82,11 @@ export function isBotId(value: string): value is BotId {
   return BOT_CATALOG.some((bot) => bot.id === value);
 }
 
-export function botDisplayName(bot: Pick<Bot, "name" | "nameFr">, locale: "en" | "fr"): string {
+export function botDisplayName(bot: Pick<Bot, "name" | "nameFr">, locale: Locale): string {
   return locale === "fr" ? bot.nameFr : bot.name;
 }
 
-export function botJob(bot: Pick<Bot, "job" | "jobFr">, locale: "en" | "fr"): string {
+export function botJob(bot: Pick<Bot, "job" | "jobFr">, locale: Locale): string {
   return locale === "fr" ? bot.jobFr : bot.job;
 }
 

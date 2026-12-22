@@ -1,4 +1,5 @@
 "use client";
+import { ui } from "@/lib/ui-strings";
 
 import { useEffect, useState } from "react";
 import { getDeviceId } from "@/lib/bg-queue";
@@ -74,8 +75,8 @@ export function SkillsButton({ locale, compact }: { locale: Locale; compact?: bo
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        aria-label={fr ? "Outils et mémoire" : "Tools and memory"}
-        title={fr ? "Outils et mémoire" : "Tools and memory"}
+        aria-label={ui(locale, "toolsMemory")}
+        title={ui(locale, "toolsMemory")}
         className={
           compact
             ? "flex h-8 w-8 items-center justify-center rounded-full text-white/65 transition hover:bg-white/[0.06] hover:text-white"
@@ -92,7 +93,7 @@ export function SkillsButton({ locale, compact }: { locale: Locale; compact?: bo
         ) : (
           <>
             <span aria-hidden="true">✦</span>
-            {fr ? "Outils" : "Tools"}
+            {ui(locale, "toolsLabel")}
             <span className="text-white/40">{XA1_SKILLS.length}</span>
           </>
         )}
@@ -105,14 +106,14 @@ export function SkillsButton({ locale, compact }: { locale: Locale; compact?: bo
           <div
             role="dialog"
             aria-modal="true"
-            aria-label={fr ? "Outils, Skills & Mémoire" : "Tools, Skills & Memory"}
+            aria-label={ui(locale, "toolsSkillsMemory")}
             onClick={(e) => e.stopPropagation()}
             className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-white/10 bg-[#111113] p-5 sm:rounded-[28px]"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-[20px] font-semibold tracking-tight">
-                  {fr ? "Outils, Skills & Mémoire" : "Tools, Skills & Memory"}
+                  {ui(locale, "toolsSkillsMemory")}
                 </h2>
                 <p className="mt-1 text-[13px] text-white/50">
                   {fr
@@ -123,7 +124,7 @@ export function SkillsButton({ locale, compact }: { locale: Locale; compact?: bo
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                aria-label={fr ? "Fermer" : "Close"}
+                aria-label={ui(locale, "close")}
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white/70"
               >
                 ✕
@@ -136,14 +137,14 @@ export function SkillsButton({ locale, compact }: { locale: Locale; compact?: bo
                 onClick={() => setView("tools")}
                 className={`rounded-full px-3 py-1.5 text-xs font-medium ${view === "tools" ? "bg-white text-black" : "bg-white/10 text-white/70"}`}
               >
-                {fr ? `Outils (${XA1_SKILLS.length})` : `Tools (${XA1_SKILLS.length})`}
+                {`${ui(locale, "toolsLabel")} (${XA1_SKILLS.length})`}
               </button>
               <button
                 type="button"
                 onClick={() => setView("memory")}
                 className={`rounded-full px-3 py-1.5 text-xs font-medium ${view === "memory" ? "bg-white text-black" : "bg-white/10 text-white/70"}`}
               >
-                {fr ? "Mémoire KV" : "KV Memory"}
+                {ui(locale, "memoryTab")}
               </button>
             </div>
 
@@ -180,7 +181,7 @@ export function SkillsButton({ locale, compact }: { locale: Locale; compact?: bo
                     value={memInput}
                     onChange={(e) => setMemInput(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void addMem(); } }}
-                    placeholder={fr ? "Ajouter un fait ou une préférence…" : "Add a fact or preference…"}
+                    placeholder={ui(locale, "addMemoryPlaceholder")}
                     className="h-10 flex-1 rounded-xl border border-white/10 bg-black px-3 text-[13px] text-white outline-none"
                   />
                   <button
@@ -188,14 +189,14 @@ export function SkillsButton({ locale, compact }: { locale: Locale; compact?: bo
                     onClick={() => void addMem()}
                     className="h-10 rounded-xl bg-white px-3.5 text-xs font-semibold text-black"
                   >
-                    {fr ? "Ajouter" : "Add"}
+                    {ui(locale, "add")}
                   </button>
                 </div>
                 {loadingMem ? (
-                  <p className="text-xs text-white/40">{fr ? "Chargement…" : "Loading…"}</p>
+                  <p className="text-xs text-white/40">{ui(locale, "loading")}</p>
                 ) : memories.length === 0 ? (
                   <p className="text-xs text-white/40">
-                    {fr ? "Aucune mémoire enregistrée pour le moment." : "No saved memories yet."}
+                    {ui(locale, "noMemory")}
                   </p>
                 ) : (
                   <ul className="space-y-1.5">
@@ -205,7 +206,7 @@ export function SkillsButton({ locale, compact }: { locale: Locale; compact?: bo
                         <button
                           type="button"
                           onClick={() => void delMem(m.id)}
-                          aria-label={fr ? "Supprimer" : "Delete"}
+                          aria-label={ui(locale, "delete")}
                           className="text-xs text-white/45 hover:text-white"
                         >
                           ✕

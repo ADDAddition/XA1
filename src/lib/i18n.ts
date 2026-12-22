@@ -1,7 +1,6 @@
 import type { Locale } from "./types";
 
-export const COPY = {
-  en: {
+const COPY_EN = {
     metaTitle: "XA1 — AI agent for iOS",
     metaDescription:
       "XA1 is an AI agent for iOS: multi-turn chat with Llama 4 Scout, web reading, vision, file analysis, image generation and 87 programmable iOS actions through the Sandbox XA1 shortcut.",
@@ -99,8 +98,9 @@ export const COPY = {
     downloadRdp: "Download .rdp",
     hostScreen: "Host this screen (P2P)",
     deskRdpTitle: "Free decentralized desk",
-  },
-  fr: {
+  };
+
+const COPY_FR = {
     metaTitle: "XA1 — agent IA pour iOS",
     metaDescription:
       "XA1 c’est Cursor pour iOS. Un agent gratuit, sans filtre, qui ouvre les apps, édite tes tableaux, et agit sur le téléphone. Le meilleur modèle du jour, chaque jour.",
@@ -198,13 +198,30 @@ export const COPY = {
     downloadRdp: "Télécharger .rdp",
     hostScreen: "Héberger cet écran (P2P)",
     deskRdpTitle: "Bureau décentralisé gratuit",
-  },
-} as const;
+  };
+
+export const COPY: Record<Locale, typeof COPY_EN> = {
+  en: COPY_EN,
+  fr: COPY_FR,
+  es: { ...COPY_EN, ...{"navHome": "Inicio", "navContact": "Contacto", "navLaunch": "Abrir en iOS", "tabChat": "Chat", "tabTeam": "Equipo", "speakOrType": "Habla o escribe…", "send": "Enviar", "emptyChat": "Habla. El equipo actúa en este iOS.", "teamTitle": "Equipo", "teamSub": "Ellos lideran. Tú hablas. Ellos abren la app.", "iphoneTitle": "iOS", "filesTitle": "Archivos", "emptyFiles": "Aún no hay hojas. Pide una tabla a XA1 o créala.", "copied": "Copiado", "shortcut": "Instalar el atajo de iOS", "tabFiles": "Archivos", "memory": "Lo que sé"} },
+  pt: { ...COPY_EN, ...{"navHome": "Início", "navContact": "Contato", "navLaunch": "Abrir no iOS", "tabChat": "Chat", "tabTeam": "Equipe", "speakOrType": "Fale ou digite…", "send": "Enviar", "emptyChat": "Fale. A equipe age neste iOS.", "teamTitle": "Equipe", "teamSub": "Eles lideram. Você fala. Eles abrem o app.", "iphoneTitle": "iOS", "filesTitle": "Arquivos", "emptyFiles": "Nenhuma planilha ainda. Peça uma tabela ao XA1 ou crie uma.", "copied": "Copiado", "shortcut": "Instalar o atalho do iOS", "tabFiles": "Arquivos", "memory": "O que eu sei"} },
+  de: { ...COPY_EN, ...{"navHome": "Start", "navContact": "Kontakt", "navLaunch": "Auf iOS öffnen", "tabChat": "Chat", "tabTeam": "Team", "speakOrType": "Sprich oder tippe…", "send": "Senden", "emptyChat": "Sprich. Das Team handelt auf diesem iOS.", "teamTitle": "Team", "teamSub": "Sie führen. Du sprichst. Sie öffnen die App.", "iphoneTitle": "iOS", "filesTitle": "Dateien", "emptyFiles": "Noch keine Tabelle. Frag XA1 nach einer Tabelle oder erstelle eine.", "copied": "Kopiert", "shortcut": "iOS-Kurzbefehl installieren", "tabFiles": "Dateien", "memory": "Was ich weiß"} },
+  it: { ...COPY_EN, ...{"navHome": "Home", "navContact": "Contatto", "navLaunch": "Apri su iOS", "tabChat": "Chat", "tabTeam": "Team", "speakOrType": "Parla o scrivi…", "send": "Invia", "emptyChat": "Parla. Il team agisce su questo iOS.", "teamTitle": "Team", "teamSub": "Loro guidano. Tu parli. Loro aprono l’app.", "iphoneTitle": "iOS", "filesTitle": "File", "emptyFiles": "Nessun foglio ancora. Chiedi una tabella a XA1 o creane una.", "copied": "Copiato", "shortcut": "Installa il comando rapido iOS", "tabFiles": "File", "memory": "Cosa so"} },
+  ar: { ...COPY_EN, ...{"navHome": "الرئيسية", "navContact": "اتصل بنا", "navLaunch": "افتح على iOS", "tabChat": "الدردشة", "tabTeam": "الفريق", "speakOrType": "تحدث أو اكتب…", "send": "إرسال", "emptyChat": "تحدث. الفريق يعمل على iOS.", "teamTitle": "الفريق", "teamSub": "هم يقودون. أنت تتحدث. هم يفتحون التطبيق.", "iphoneTitle": "iOS", "filesTitle": "الملفات", "emptyFiles": "لا توجد جداول بعد. اطلب جدولاً من XA1 أو أنشئ واحداً.", "copied": "تم النسخ", "shortcut": "تثبيت اختصار iOS", "tabFiles": "الملفات", "memory": "ما أعرفه"} },
+  zh: { ...COPY_EN, ...{"navHome": "首页", "navContact": "联系", "navLaunch": "在 iOS 上打开", "tabChat": "聊天", "tabTeam": "团队", "speakOrType": "说话或输入…", "send": "发送", "emptyChat": "说话吧。团队会在这台 iOS 设备上执行。", "teamTitle": "团队", "teamSub": "它们负责。你来说。它们打开应用。", "iphoneTitle": "iOS", "filesTitle": "文件", "emptyFiles": "还没有表格。向 XA1 要一个表格，或自己创建一个。", "copied": "已复制", "shortcut": "安装 iOS 快捷指令", "tabFiles": "文件", "memory": "我知道的"} },
+  ja: { ...COPY_EN, ...{"navHome": "ホーム", "navContact": "お問い合わせ", "navLaunch": "iOS で開く", "tabChat": "チャット", "tabTeam": "チーム", "speakOrType": "話すか入力…", "send": "送信", "emptyChat": "話してください。チームがこの iOS で実行します。", "teamTitle": "チーム", "teamSub": "チームが主導します。あなたが話し、チームがアプリを開きます。", "iphoneTitle": "iOS", "filesTitle": "ファイル", "emptyFiles": "まだシートがありません。XA1 に表を頼むか、作成してください。", "copied": "コピーしました", "shortcut": "iOS ショートカットをインストール", "tabFiles": "ファイル", "memory": "記憶していること"} },
+  ko: { ...COPY_EN, ...{"navHome": "홈", "navContact": "문의", "navLaunch": "iOS에서 열기", "tabChat": "채팅", "tabTeam": "팀", "speakOrType": "말하거나 입력하세요…", "send": "보내기", "emptyChat": "말해 보세요. 팀이 이 iOS에서 실행합니다.", "teamTitle": "팀", "teamSub": "팀이 이끕니다. 말하면 팀이 앱을 엽니다.", "iphoneTitle": "iOS", "filesTitle": "파일", "emptyFiles": "아직 시트가 없습니다. XA1에게 표를 요청하거나 직접 만드세요.", "copied": "복사됨", "shortcut": "iOS 단축어 설치", "tabFiles": "파일", "memory": "내가 아는 것"} },
+  ru: { ...COPY_EN, ...{"navHome": "Главная", "navContact": "Контакты", "navLaunch": "Открыть на iOS", "tabChat": "Чат", "tabTeam": "Команда", "speakOrType": "Говорите или пишите…", "send": "Отправить", "emptyChat": "Говорите. Команда действует на этом iOS.", "teamTitle": "Команда", "teamSub": "Они ведут. Вы говорите. Они открывают приложение.", "iphoneTitle": "iOS", "filesTitle": "Файлы", "emptyFiles": "Таблиц пока нет. Попросите таблицу у XA1 или создайте её.", "copied": "Скопировано", "shortcut": "Установить команду iOS", "tabFiles": "Файлы", "memory": "Что я знаю"} },
+  nl: { ...COPY_EN, ...{"navHome": "Home", "navContact": "Contact", "navLaunch": "Openen op iOS", "tabChat": "Chat", "tabTeam": "Team", "speakOrType": "Spreek of typ…", "send": "Verstuur", "emptyChat": "Spreek. Het team handelt op deze iOS.", "teamTitle": "Team", "teamSub": "Zij leiden. Jij praat. Zij openen de app.", "iphoneTitle": "iOS", "filesTitle": "Bestanden", "emptyFiles": "Nog geen blad. Vraag XA1 om een tabel of maak er een.", "copied": "Gekopieerd", "shortcut": "iOS-opdracht installeren", "tabFiles": "Bestanden", "memory": "Wat ik weet"} },
+  tr: { ...COPY_EN, ...{"navHome": "Ana sayfa", "navContact": "İletişim", "navLaunch": "iOS’ta aç", "tabChat": "Sohbet", "tabTeam": "Ekip", "speakOrType": "Konuş veya yaz…", "send": "Gönder", "emptyChat": "Konuş. Ekip bu iOS’ta harekete geçer.", "teamTitle": "Ekip", "teamSub": "Onlar yönetir. Sen konuşursun. Onlar uygulamayı açar.", "iphoneTitle": "iOS", "filesTitle": "Dosyalar", "emptyFiles": "Henüz sayfa yok. XA1’den bir tablo iste veya oluştur.", "copied": "Kopyalandı", "shortcut": "iOS kestirmesini yükle", "tabFiles": "Dosyalar", "memory": "Bildiklerim"} },
+  hi: { ...COPY_EN, ...{"navHome": "होम", "navContact": "संपर्क", "navLaunch": "iOS पर खोलें", "tabChat": "चैट", "tabTeam": "टीम", "speakOrType": "बोलें या लिखें…", "send": "भेजें", "emptyChat": "बोलें। टीम इस iOS पर काम करती है।", "teamTitle": "टीम", "teamSub": "वे नेतृत्व करते हैं। आप बोलते हैं। वे ऐप खोलते हैं।", "iphoneTitle": "iOS", "filesTitle": "फ़ाइलें", "emptyFiles": "अभी कोई शीट नहीं। XA1 से तालिका माँगें या बनाएँ।", "copied": "कॉपी हो गया", "shortcut": "iOS शॉर्टकट इंस्टॉल करें", "tabFiles": "फ़ाइलें", "memory": "मुझे जो पता है"} },
+};
+
 
 export type CopyKey = keyof (typeof COPY)["en"];
 
 export function t(locale: Locale, key: CopyKey): string {
-  return COPY[locale][key];
+  return (COPY[locale] ?? COPY.en)[key] ?? COPY.en[key];
 }
 
 export function otherLocale(locale: Locale): Locale {

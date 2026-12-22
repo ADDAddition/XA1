@@ -1,4 +1,6 @@
 "use client";
+import { guessTextSpeechLang } from "@/lib/locales";
+import { ui } from "@/lib/ui-strings";
 
 import { useEffect, useRef, useState } from "react";
 import type { ChatStarter } from "@/lib/starters";
@@ -40,7 +42,7 @@ function ThinkingBlock({
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white/50 [animation-delay:150ms]" />
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white/30 [animation-delay:300ms]" />
         </span>
-        <span>{fr ? "Réflexion et exécution des outils…" : "Thinking and running tools…"}</span>
+        <span>{ui(locale, "thinkingLive")}</span>
       </div>
     );
   }
@@ -50,10 +52,10 @@ function ThinkingBlock({
   const totalMs = tools.reduce((acc, t) => acc + (t.ms || 0), 0);
   const summaryParts: string[] = [];
   if (tools.length > 0) {
-    summaryParts.push(tools.length + " " + (fr ? (tools.length > 1 ? "outils" : "outil") : tools.length > 1 ? "tools" : "tool"));
+    summaryParts.push(tools.length + " " + ui(locale, tools.length > 1 ? "tools" : "tool"));
   }
   if (actions.length > 0) {
-    summaryParts.push(actions.length + " " + (fr ? (actions.length > 1 ? "actions iOS" : "action iOS") : actions.length > 1 ? "iOS actions" : "iOS action"));
+    summaryParts.push(actions.length + " " + ui(locale, actions.length > 1 ? "iosActions" : "iosAction"));
   }
   if (totalMs > 0) summaryParts.push(totalMs + " ms");
 
@@ -67,7 +69,7 @@ function ThinkingBlock({
       >
         <span className="flex min-w-0 items-center gap-1.5 truncate">
           <span className="text-[11px] text-white/45" aria-hidden="true">{open ? "▾" : "▸"}</span>
-          <span className="font-medium text-white/85">{fr ? "Réflexion & actions" : "Thinking & actions"}</span>
+          <span className="font-medium text-white/85">{ui(locale, "thinkingActions")}</span>
           {summaryParts.length > 0 ? (
             <span className="truncate text-white/45">· {summaryParts.join(" · ")}</span>
           ) : null}
@@ -150,7 +152,7 @@ export function MessageList({
     }
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(message.text.slice(0, 1800));
-    utter.lang = fr ? "fr-CA" : "en-US";
+    utter.lang = guessTextSpeechLang(utter.text, locale);
     utter.onend = () => setSpeakingId(null);
     utter.onerror = () => setSpeakingId(null);
     setSpeakingId(message.id);
@@ -164,7 +166,7 @@ export function MessageList({
         <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-[20px] border border-white/[0.1] bg-[#0a0a0c]/90">
           <img src="/media/xa1-logo.png" alt="XA1" width={40} height={32} className="h-8 w-auto select-none" draggable={false} />
         </div>
-        <h2 className="text-[22px] font-semibold tracking-tight text-white">{fr ? "Comment puis-je t’aider ?" : "How can I help?"}</h2>
+        <h2 className="text-[22px] font-semibold tracking-tight text-white">{ui(locale, "howCanIHelp")}</h2>
         <p className="mt-1.5 max-w-sm text-[14px] leading-relaxed text-white/50">{empty}</p>
         {cards.length > 0 && onStarter ? (
           <div className="mt-6 grid w-full max-w-md grid-cols-2 gap-2.5">
@@ -219,15 +221,15 @@ export function MessageList({
               >
                 {message.pending ? (
                   <span className="text-[14px] text-white/55">
-                    {fr ? "Traitement en cours…" : "Working on it…"}
+                    {ui(locale, "working")}
                   </span>
                 ) : mine ? (
                   <span className="inline">
                     {message.voice ? (
                       <span
                         className="mr-1.5 inline-flex translate-y-[2px] text-white/55"
-                        aria-label={fr ? "Message vocal" : "Voice message"}
-                        title={fr ? "Message vocal" : "Voice message"}
+                        aria-label={ui(locale, "voiceMessage")}
+                        title={ui(locale, "voiceMessage")}
                       >
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                           <rect x="9" y="3" width="6" height="11.5" rx="3" />
@@ -270,7 +272,7 @@ export function MessageList({
                             onClick={() => downloadGeneratedFile(file)}
                             className="shrink-0 rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-black"
                           >
-                            {fr ? "Télécharger" : "Download"}
+                            {ui(locale, "download")}
                           </button>
                         </div>
                       </div>
@@ -321,14 +323,14 @@ export function MessageList({
                 {!mine && !message.pending ? (
                   <div className="mt-2.5 flex items-center gap-1 border-t border-white/[0.06] pt-2 text-[11px] text-white/35">
                     <span className="mr-auto truncate">{message.model || "XA1"}</span>
-                    <CopyButton text={message.text} fr={fr} />
+                    <CopyButton text={message.text} locale={locale} />
                     <button
                       type="button"
                       onClick={() => toggleSpeak(message)}
-                      aria-label={fr ? "Écouter la réponse" : "Listen to reply"}
+                      aria-label={ui(locale, "listenReply")}
                       className="rounded-full px-2 py-0.5 text-[11px] text-white/45 transition hover:bg-white/[0.06] hover:text-white/85"
                     >
-                      {speakingId === message.id ? (fr ? "Arrêter" : "Stop") : fr ? "Écouter" : "Listen"}
+                      {speakingId === message.id ? ui(locale, "stop") : ui(locale, "listen")}
                     </button>
                   </div>
                 ) : null}
@@ -342,7 +344,7 @@ export function MessageList({
   );
 }
 
-function CopyButton({ text, fr }: { text: string; fr: boolean }) {
+function CopyButton({ text, locale }: { text: string; locale: Locale }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -356,10 +358,10 @@ function CopyButton({ text, fr }: { text: string; fr: boolean }) {
           // clipboard unavailable
         }
       }}
-      aria-label={fr ? "Copier la réponse" : "Copy reply"}
+      aria-label={ui(locale, "copyReply")}
       className="rounded-full px-2 py-0.5 text-[11px] text-white/45 transition hover:bg-white/[0.06] hover:text-white/85"
     >
-      {copied ? (fr ? "Copié ✓" : "Copied ✓") : fr ? "Copier" : "Copy"}
+      {copied ? ui(locale, "copiedCheck") : ui(locale, "copy")}
     </button>
   );
 }

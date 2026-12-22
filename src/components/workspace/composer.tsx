@@ -1,4 +1,6 @@
 "use client";
+import { speechTag } from "@/lib/locales";
+import { ui } from "@/lib/ui-strings";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
@@ -167,7 +169,7 @@ export function Composer({ locale, onSend, onPhoto, onFile, onSearch, alwaysOn, 
     const clean = spoken.trim();
     setPhase("idle");
     if (!clean) {
-      setVoiceError(fr ? "Je n’ai rien entendu. Réessaie." : "I didn’t catch anything. Try again.");
+      setVoiceError(ui(locale, "nothingHeard"));
       return;
     }
     // Direct send: the transcribed text goes to the same AI model as typed messages.
@@ -239,12 +241,12 @@ export function Composer({ locale, onSend, onPhoto, onFile, onSearch, alwaysOn, 
     // Fallback: Web Speech API (no MediaRecorder available)
     const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognitionCtor) {
-      setVoiceError(fr ? "Le micro n’est pas disponible ici." : "Microphone is not available here.");
+      setVoiceError(ui(locale, "micUnavailable"));
       return;
     }
     try {
       const recognition: any = new SpeechRecognitionCtor();
-      recognition.lang = fr ? "fr-CA" : "en-US";
+      recognition.lang = (typeof navigator !== "undefined" && navigator.language) || speechTag(locale);
       recognition.interimResults = true;
       recognition.continuous = true;
       speechTextRef.current = "";
@@ -282,7 +284,7 @@ export function Composer({ locale, onSend, onPhoto, onFile, onSearch, alwaysOn, 
       rafRef.current = requestAnimationFrame(animate);
     } catch {
       setPhase("idle");
-      setVoiceError(fr ? "Le micro n’est pas disponible ici." : "Microphone is not available here.");
+      setVoiceError(ui(locale, "micUnavailable"));
     }
   }
 
@@ -313,7 +315,7 @@ export function Composer({ locale, onSend, onPhoto, onFile, onSearch, alwaysOn, 
         {voiceError ? (
           <div className="mb-1.5 flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#141418]/95 px-3 py-1.5 text-[12px] text-white/70">
             <span>{voiceError}</span>
-            <button type="button" onClick={() => setVoiceError("")} className="text-white/45 hover:text-white" aria-label={fr ? "Fermer" : "Close"}>
+            <button type="button" onClick={() => setVoiceError("")} className="text-white/45 hover:text-white" aria-label={ui(locale, "close")}>
               ×
             </button>
           </div>
@@ -329,7 +331,7 @@ export function Composer({ locale, onSend, onPhoto, onFile, onSearch, alwaysOn, 
               }}
               className="rounded-full border border-white/10 bg-[#1c1c1e] px-3 py-1.5 text-[12px] text-white/80"
             >
-              {fr ? "Photo" : "Photo"}
+              {ui(locale, "photo")}
             </button>
             <button
               type="button"
@@ -339,7 +341,7 @@ export function Composer({ locale, onSend, onPhoto, onFile, onSearch, alwaysOn, 
               }}
               className="rounded-full border border-white/10 bg-[#1c1c1e] px-3 py-1.5 text-[12px] text-white/80"
             >
-              {fr ? "Fichier" : "File"}
+              {ui(locale, "file")}
             </button>
             <button
               type="button"
@@ -349,7 +351,7 @@ export function Composer({ locale, onSend, onPhoto, onFile, onSearch, alwaysOn, 
               }}
               className="rounded-full border border-white/10 bg-[#1c1c1e] px-3 py-1.5 text-[12px] text-white/80"
             >
-              {fr ? "Chercher" : "Search"}
+              {ui(locale, "search")}
             </button>
             <button
               type="button"
@@ -361,7 +363,7 @@ export function Composer({ locale, onSend, onPhoto, onFile, onSearch, alwaysOn, 
                 alwaysOn ? "border-[#30d158]/40 bg-[#30d158]/10 text-[#30d158]" : "border-white/10 bg-[#1c1c1e] text-white/80"
               }`}
             >
-              {alwaysOn ? (fr ? "Agent actif" : "Agent on") : fr ? "Activer l’agent" : "Turn agent on"}
+              {alwaysOn ? ui(locale, "agentOn") : ui(locale, "turnAgentOn")}
             </button>
           </div>
         ) : null}
@@ -372,7 +374,7 @@ export function Composer({ locale, onSend, onPhoto, onFile, onSearch, alwaysOn, 
               <button
                 type="button"
                 onClick={() => void finishRecording(false)}
-                aria-label={fr ? "Annuler l’enregistrement" : "Cancel recording"}
+                aria-label={ui(locale, "cancelRecording")}
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-[18px] text-white/75 transition hover:bg-white/[0.12]"
               >
                 ×
@@ -393,7 +395,7 @@ export function Composer({ locale, onSend, onPhoto, onFile, onSearch, alwaysOn, 
               <button
                 type="button"
                 onClick={() => void finishRecording(true)}
-                aria-label={fr ? "Envoyer le message vocal" : "Send voice message"}
+                aria-label={ui(locale, "sendVoice")}
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-black transition hover:bg-white/90"
               >
                 <ArrowUpIcon />
@@ -403,14 +405,14 @@ export function Composer({ locale, onSend, onPhoto, onFile, onSearch, alwaysOn, 
             <div className="flex h-[52px] items-center gap-2.5 px-4 text-[14px] text-white/70" role="status" aria-live="polite">
               <span className="h-2 w-2 animate-pulse rounded-full bg-white/70" aria-hidden="true" />
               <MicIcon small />
-              {fr ? "Transcription…" : "Transcribing…"}
+              {ui(locale, "transcribing")}
             </div>
           ) : (
             <form onSubmit={submit} className="flex items-end gap-1 px-1.5 py-1.5">
               <button
                 type="button"
                 onClick={() => setMenuOpen((v) => !v)}
-                aria-label={fr ? "Photo, fichier et options" : "Photo, file and options"}
+                aria-label={ui(locale, "moreOptions")}
                 aria-expanded={menuOpen}
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/65 transition hover:bg-white/[0.06] hover:text-white"
               >
@@ -419,7 +421,7 @@ export function Composer({ locale, onSend, onPhoto, onFile, onSearch, alwaysOn, 
               <button
                 type="button"
                 onClick={() => cameraRef.current?.click()}
-                aria-label={fr ? "Photo ou caméra" : "Photo or camera"}
+                aria-label={ui(locale, "photoCamera")}
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/65 transition hover:bg-white/[0.06] hover:text-white"
               >
                 <CameraIcon />
@@ -442,8 +444,8 @@ export function Composer({ locale, onSend, onPhoto, onFile, onSearch, alwaysOn, 
               <button
                 type="button"
                 onClick={() => void startRecording()}
-                aria-label={fr ? "Message vocal" : "Voice message"}
-                title={fr ? "Message vocal" : "Voice message"}
+                aria-label={ui(locale, "voiceMessage")}
+                title={ui(locale, "voiceMessage")}
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/75 transition hover:bg-white/[0.06] hover:text-white"
               >
                 <MicIcon />
@@ -474,7 +476,7 @@ export function Composer({ locale, onSend, onPhoto, onFile, onSearch, alwaysOn, 
           if (!file) return;
           try {
             const dataUrl = await readImageAsDataUrl(file);
-            const caption = text.trim() || (fr ? "Analyse cette photo." : "Analyze this photo.");
+            const caption = text.trim() || ui(locale, "analyzePhoto");
             onSend(caption, { kind: "image", url: dataUrl });
             setText("");
             onPhoto?.();

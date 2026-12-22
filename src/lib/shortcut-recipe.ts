@@ -1,3 +1,4 @@
+import type { Locale } from "./types";
 export const XA1_SHORTCUT_NAME = "Sandbox XA1";
 
 export const XA1_SHORTCUT_RECIPE_FR = `Nom du raccourci : Sandbox XA1 (Protocole v2)
@@ -76,6 +77,6 @@ MODE 3 — Background queue ("Run Immediately" automation):
 4. Repeat with Each item in "steps": run the action as in Mode 1.
 5. The queue is dequeued when read (empty = nothing to do).`;
 
-export function xa1ShortcutRecipe(locale: "en" | "fr"): string {
+export function xa1ShortcutRecipe(locale: Locale): string {
   return locale === "fr" ? XA1_SHORTCUT_RECIPE_FR : XA1_SHORTCUT_RECIPE_EN;
 }

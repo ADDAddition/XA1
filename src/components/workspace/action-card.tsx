@@ -1,4 +1,5 @@
 "use client";
+import { ui } from "@/lib/ui-strings";
 
 import { useState } from "react";
 import {
@@ -31,7 +32,7 @@ export function ActionCard({
     typeof window !== "undefined" ? window.location.origin + "/app" : "https://xa1.ai/app";
   const callbackUrl = buildSandboxCallbackUrl(steps, returnUrl);
   const payloadJson = JSON.stringify(buildSandboxPayload(steps, returnUrl), null, 2);
-  const count = steps.length + " " + (fr ? (steps.length > 1 ? "étapes" : "étape") : steps.length > 1 ? "steps" : "step");
+  const count = steps.length + " " + ui(locale, steps.length > 1 ? "steps" : "step");
 
   async function sendToQueue() {
     if (bg === "busy" || bg === "done") return;
@@ -47,22 +48,22 @@ export function ActionCard({
         <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#111113] px-3 py-1 text-[12px] font-medium text-white/85">
           <span className="h-1.5 w-1.5 rounded-full bg-[#30d158]" aria-hidden="true" />
           {launched
-            ? fr ? "Lancé sur iOS" : "Launched on iOS"
-            : fr ? "Exécuté automatiquement · File" : "Auto-executed · Queue"}
+            ? ui(locale, "launchedOnIos")
+            : ui(locale, "autoExecuted")}
           <span className="text-white/40">· {count}</span>
         </span>
         <a
           href={callbackUrl}
           className="inline-flex items-center rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-white/60 hover:text-white"
         >
-          {fr ? "Relancer" : "Rerun"}
+          {ui(locale, "rerun")}
         </a>
         <button
           type="button"
           onClick={() => setExpanded(true)}
           className="inline-flex items-center rounded-full px-2 py-1 text-[11px] text-white/45 hover:text-white/75"
         >
-          {fr ? "Détails" : "Details"}
+          {ui(locale, "details")}
         </button>
       </div>
     );
@@ -74,7 +75,7 @@ export function ActionCard({
         <span>⚡ Sandbox XA1 · {count}</span>
         {launched || queued ? (
           <button type="button" onClick={() => setExpanded(false)} className="normal-case tracking-normal text-white/45">
-            {fr ? "Réduire" : "Collapse"}
+            {ui(locale, "collapse")}
           </button>
         ) : null}
       </div>
@@ -116,7 +117,7 @@ export function ActionCard({
           href={callbackUrl}
           className="flex-1 rounded-full bg-white px-3 py-1.5 text-center text-[12px] font-semibold text-black"
         >
-          {launched || queued ? (fr ? "Relancer sur iOS" : "Rerun on iOS") : fr ? "Exécuter sur iOS" : "Run on iOS"}
+          {launched || queued ? ui(locale, "rerunOnIos") : ui(locale, "runOnIos")}
         </a>
         <button
           type="button"
@@ -124,7 +125,7 @@ export function ActionCard({
           disabled={bg === "busy" || bg === "done"}
           className="rounded-full border border-white/12 bg-white/[0.04] px-3 py-1.5 text-[12px] font-medium text-white/80 disabled:opacity-70"
         >
-          {bg === "done" ? (fr ? "En file ✓" : "Queued ✓") : fr ? "File arrière-plan" : "Background queue"}
+          {bg === "done" ? ui(locale, "queuedCheck") : ui(locale, "backgroundQueue")}
         </button>
         <button
           type="button"
@@ -139,7 +140,7 @@ export function ActionCard({
           }}
           className="rounded-full bg-white/12 px-3 py-1.5 text-[12px] font-medium text-white/85"
         >
-          {copied ? (fr ? "Copié ✓" : "Copied ✓") : fr ? "Copier JSON" : "Copy JSON"}
+          {copied ? ui(locale, "copiedCheck") : ui(locale, "copyJson")}
         </button>
         {onSaveMacro ? (
           <button
@@ -153,7 +154,7 @@ export function ActionCard({
             }}
             className="rounded-full bg-white/12 px-3 py-1.5 text-[12px] font-medium text-white/85"
           >
-            {saved ? (fr ? "Macro sauvée ✓" : "Saved ✓") : fr ? "Sauvegarder en macro" : "Save macro"}
+            {saved ? ui(locale, "savedCheck") : ui(locale, "saveMacro")}
           </button>
         ) : null}
       </div>

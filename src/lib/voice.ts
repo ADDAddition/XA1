@@ -43,7 +43,7 @@ export function blobToBase64(blob: Blob): Promise<string> {
 export type TranscribeResult = { ok: boolean; text: string; error?: string };
 
 /** Sends the recorded audio as base64 JSON to /api/transcribe and returns the clean transcript. */
-export async function transcribeBlob(blob: Blob, locale: "fr" | "en"): Promise<TranscribeResult> {
+export async function transcribeBlob(blob: Blob, locale?: string): Promise<TranscribeResult> {
   if (!blob || blob.size < 200) return { ok: false, text: "", error: "empty" };
   try {
     const audio = await blobToBase64(blob);

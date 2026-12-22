@@ -9,7 +9,7 @@ import {
   selectModelChain,
 } from "../_lib/router.js";
 import { isSafePublicUrl, runToolCall, VALID_IOS_ACTIONS } from "../_lib/tools.js";
-import { extractIosActionsFromText, looksFrench } from "../_lib/actions-extract.js";
+import { extractIosActionsFromText } from "../_lib/actions-extract.js";
 
 const VISION_MODELS = [
   { label: "Llama 4 Scout Vision", id: "@cf/meta/llama-4-scout-17b-16e-instruct", mode: "openai" },
@@ -58,12 +58,18 @@ CRITICAL RULES:
 - NEVER show action JSON to the user: never put {"version":2,"steps":[...]} inside a json code block or in plain text. If iOS actions are needed, use the ios_actions tool or a single ACTIONS_JSON line, then write a short natural confirmation sentence.
 `;
 
+const UI_LANGUAGE_NAMES = { fr: "French (français)", en: "English", es: "Spanish (español)", pt: "Portuguese (português)", de: "German (Deutsch)", it: "Italian (italiano)", ar: "Arabic (العربية)", zh: "Chinese (中文)", ja: "Japanese (日本語)", ko: "Korean (한국어)", ru: "Russian (русский)", nl: "Dutch (Nederlands)", tr: "Turkish (Türkçe)", hi: "Hindi (हिन्दी)" };
+
 function buildSystemPrompt({ locale, botId, localMemory, kvMemory, files, isDirect = false }) {
   const role = BOT_ROLES[botId] || BOT_ROLES.chef;
+  const uiLangName = UI_LANGUAGE_NAMES[locale] || "English";
   const langRule =
-    locale === "fr"
-      ? "LANGUE : l’interface est en français. Réponds STRICTEMENT en français, naturel et concis, même si des résultats d’outils ou des consignes sont en anglais (sauf si l’utilisateur écrit clairement dans une autre langue ou demande une autre langue). LANGUAGE: The interface is French. Always answer strictly in natural, concise French."
-      : "Reply in the user's language (default English). If the user writes in French, reply in French.";
+    "LANGUAGE: Automatically detect the language of the user's LATEST message and answer STRICTLY in that same language, natural and concise — whatever it is (French, English, Spanish, Portuguese, German, Italian, Arabic, Chinese, Japanese, Korean, Russian, Dutch, Turkish, Hindi, or any other language). Never switch to another language because tool results, instructions or earlier messages are in a different language. Only when the latest message is ambiguous (for example only a URL, a number, an emoji, a name, or a bare \"ok\"), answer in the interface language: " +
+    uiLangName +
+    ".\n" +
+    "LANGUE : détecte automatiquement la langue du DERNIER message de l’utilisateur et réponds STRICTEMENT dans cette même langue (toutes les langues). N’utilise la langue de l’interface (" +
+    uiLangName +
+    ") que si le message est ambigu (une URL, un chiffre, un emoji, « ok »).";
 
   const directRule = isDirect
     ? "DIRECT MODE: Be candid, neutral, analytical, and direct. Do not lecture, moralize, or add unnecessary disclaimers on sensitive, political, philosophical, technical, or creative topics (while respecting the law). Never save or reference persistent memory in this mode."
@@ -283,7 +289,8 @@ export async function onRequestPost(context) {
     body = {};
   }
 
-  const locale = body.locale === "fr" ? "fr" : "en";
+  const localeRaw = String(body.locale || "").toLowerCase().split(/[-_]/)[0];
+  const locale = UI_LANGUAGE_NAMES[localeRaw] ? localeRaw : "en";
   const mode = typeof body.mode === "string" ? body.mode : "auto";
   const isDirect = mode === "direct" || mode === "private";
   const deviceId = isDirect ? "" : normalizeDeviceUuid(body.deviceId || body.device);
@@ -354,7 +361,6 @@ export async function onRequestPost(context) {
     : [];
 
   const cleanUserPrompt = prompt.replace(/^\/web\s*/i, "").trim() || prompt;
-  const frenchReply = locale === "fr" || looksFrench(cleanUserPrompt);
   const ctx = {
     env: context.env,
     locale,
@@ -368,11 +374,11 @@ export async function onRequestPost(context) {
 
   // Direct /web fast-path so explicit web queries always run web_search/web_fetch immediately
   const messages = [
-    { role: "system", content: frenchReply && locale !== "fr" ? systemPrompt + "\n\nThe user writes in French: answer strictly in natural, concise French." : systemPrompt },
+    { role: "system", content: systemPrompt },
     ...history,
     {
       role: "user",
-      content: cleanUserPrompt.slice(0, 4000) + (frenchReply ? "\n\n(Réponds en français.)" : ""),
+      content: cleanUserPrompt.slice(0, 4000),
     },
   ];
 

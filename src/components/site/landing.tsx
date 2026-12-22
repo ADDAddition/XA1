@@ -164,7 +164,7 @@ function DownloadIcon() {
 
 export function LandingPage() {
   const { locale } = useLocale();
-  const c = HOME[locale];
+  const c = (HOME as unknown as Record<string, (typeof HOME)["en"]>)[locale] ?? HOME.en;
 
   return (
     <main className="home relative overflow-x-clip bg-black">
@@ -373,7 +373,7 @@ export function LandingPage() {
             <div className="min-w-0">
               <p className="text-[13px] font-medium text-white/45">{c.commandsLabel}</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                {COMMANDS[locale].map((m) => (
+                {(COMMANDS as unknown as Record<string, readonly string[]>)[locale] ?? COMMANDS.en.map((m) => (
                   <span key={m} className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 font-mono text-[13px] text-white/75">
                     {m}
                   </span>
