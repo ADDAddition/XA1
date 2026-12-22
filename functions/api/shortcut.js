@@ -316,7 +316,7 @@ function parseExtras(reply) {
 
 const PROTOCOL_INSTRUCTIONS = `
 IPHONE PROGRAMMING PROTOCOL (Sandbox XA1 v2):
-When the user asks to control their iPhone, run a multi-step routine/macro, download an app, reply to an SMS/email, or teach you a personal habit, ALWAYS include a valid JSON block at the end of your reply prefixed with ACTIONS_JSON:
+When the user asks to control their iOS device, run a multi-step routine/macro, download an app, reply to an SMS/email, or teach you a personal habit, ALWAYS include a valid JSON block at the end of your reply prefixed with ACTIONS_JSON:
 ACTIONS_JSON:
 {"version":2,"steps":[{"action":"...","params":{...}}]}
 
@@ -334,7 +334,7 @@ Available actions (use exact names):
 Special rules:
 - If the user says "va télécharger <app>" / "download <app>", emit: appstore_search {term} -> wait {seconds:2} -> voice_control {state:"on"} -> speak {text:"Taper Obtenir" or "Tap Get"} -> wait {seconds:3} -> voice_control {state:"off"}, and mention they only confirm Face ID if iOS asks.
 - If the user teaches a preference or routine, emit learn_habit {habit:"..."}.
-- For normal questions or web research that do NOT ask to act on the iPhone, do NOT emit ACTIONS_JSON.
+- For normal questions or web research that do NOT ask to act on the iOS device, do NOT emit ACTIONS_JSON.
 `;
 
 function normalizeImage(raw) {
@@ -393,8 +393,8 @@ export async function onRequestPost(context) {
     String(body.prompt ?? body.text ?? "").trim() ||
     (image
       ? locale === "fr"
-        ? "Analyse cette capture d’écran et propose les prochaines actions iPhone utiles."
-        : "Analyze this screenshot and suggest the next useful iPhone actions."
+        ? "Analyse cette capture d’écran et propose les prochaines actions iOS utiles."
+        : "Analyze this screenshot and suggest the next useful iOS actions."
       : "");
 
   if (!prompt) {

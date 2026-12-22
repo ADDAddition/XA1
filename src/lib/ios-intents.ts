@@ -177,15 +177,8 @@ export function resolveIosIntent(raw: string): IosIntent | null {
     };
   }
 
-  if (/\b(ouvre safari|open safari)\b/i.test(low)) {
-    const query = after(text, /^.*?\b(safari|web|cherche|search)\b\s*(sur|on|for)?\s*/i);
-    return {
-      app: "Safari",
-      text: `Search the web for ${query}`,
-      textFr: `Chercher ${query} sur le web`,
-      url: `https://www.google.com/search?q=${enc(query)}`,
-    };
-  }
+  // "Ouvre Safari …" is handled by the AI agent (/api/agent), which builds Sandbox XA1
+  // actions (open_app / open_url) auto-run on iOS, instead of navigating the tab to google.com.
 
   if (/\b(fichiers|files|documents)\b/i.test(low) && /\b(ouvre|open)\b/i.test(low)) {
     return {

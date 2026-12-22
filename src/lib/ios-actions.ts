@@ -233,24 +233,139 @@ export function sanitizeActionSteps(raw: unknown): IosActionStep[] {
   return out;
 }
 
-export function extractActionsBlock(text: string): { cleanText: string; actions: IosActionStep[] } {
-  const regex = /ACTIONS_JSON\s*:?\s*(?:```(?:json)?\s*)?(\{[\s\S]*\}|\[[\s\S]*\])(?:\s*```)?/i;
-  const match = text.match(regex);
-  if (!match) return { cleanText: text.trim(), actions: [] };
-  let parsed: unknown = null;
-  try {
-    parsed = JSON.parse(match[1]);
-  } catch {
-    return { cleanText: text.trim(), actions: [] };
+function matchBalancedJson(text: string, start: number): number {
+  const open = text[start];
+  const close = open === "{" ? "}" : "]";
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === "\\") esc = true;
+      else if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') inStr = true;
+    else if (ch === open) depth++;
+    else if (ch === close) {
+      depth--;
+      if (depth === 0) return i + 1;
+    }
   }
-  const stepsRaw = Array.isArray(parsed)
-    ? parsed
-    : parsed && typeof parsed === "object" && Array.isArray((parsed as { steps?: unknown }).steps)
-      ? (parsed as { steps: unknown[] }).steps
-      : [];
-  const actions = sanitizeActionSteps(stepsRaw);
-  const cleanText = text.replace(match[0], "").trim();
-  return { cleanText: cleanText || text.trim(), actions };
+  return -1;
+}
+
+function actionItemsOf(value: unknown): unknown[] | null {
+  if (Array.isArray(value)) return value;
+  if (value && typeof value === "object") {
+    const rec = value as Record<string, unknown>;
+    if (Array.isArray(rec.steps)) return rec.steps;
+    if (Array.isArray(rec.actions)) return rec.actions;
+  }
+  return null;
+}
+
+function looksLikeActionJson(value: unknown): boolean {
+  const items = actionItemsOf(value);
+  if (!items) return false;
+  if (!Array.isArray(value) && value && typeof value === "object") {
+    const rec = value as Record<string, unknown>;
+    if ("version" in rec || "steps" in rec) return true;
+  }
+  return items.some(
+    (it) => it && typeof it === "object" && (typeof (it as Record<string, unknown>).action === "string" || typeof (it as Record<string, unknown>).kind === "string"),
+  );
+}
+
+/** Accepts {action, params}, {kind, args}, {type, parameters} and flat fields. */
+function normalizeActionItems(value: unknown): IosActionStep[] {
+  const items = actionItemsOf(value) ?? [];
+  const mapped = items.map((it) => {
+    if (!it || typeof it !== "object") return it;
+    const rec = it as Record<string, unknown>;
+    const action = rec.action ?? rec.kind ?? rec.type ?? rec.name;
+    const params: Record<string, unknown> = {};
+    const src = rec.params ?? rec.args ?? rec.parameters;
+    if (src && typeof src === "object") Object.assign(params, src as Record<string, unknown>);
+    for (const [k, v] of Object.entries(rec)) {
+      if (["action", "kind", "type", "name", "params", "args", "parameters"].includes(k)) continue;
+      params[k] = v;
+    }
+    return { action, params };
+  });
+  return sanitizeActionSteps(mapped);
+}
+
+/**
+ * Client-side safety net: extracts iOS actions from ACTIONS_JSON, ```json fences,
+ * raw {"version":2,"steps":[...]} objects or [{"action":...}] arrays, and removes
+ * every such block from the text shown in the chat bubble.
+ */
+export function extractActionsBlock(text: string): { cleanText: string; actions: IosActionStep[] } {
+  const source = String(text ?? "");
+  const actions: IosActionStep[] = [];
+  const ranges: [number, number][] = [];
+
+  const fenceRe = /```[ \t]*([\w-]*)[ \t]*\n?([\s\S]*?)```/g;
+  let fm: RegExpExecArray | null;
+  while ((fm = fenceRe.exec(source))) {
+    const body = fm[2].trim();
+    if (!/^[\[{]/.test(body)) continue;
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(body);
+    } catch {
+      continue;
+    }
+    if (!looksLikeActionJson(parsed)) continue;
+    actions.push(...normalizeActionItems(parsed));
+    ranges.push([fm.index, fm.index + fm[0].length]);
+  }
+
+  const inRange = (idx: number) => ranges.some(([s, e]) => idx >= s && idx < e);
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    if ((ch !== "{" && ch !== "[") || inRange(i)) continue;
+    const end = matchBalancedJson(source, i);
+    if (end === -1) continue;
+    const slice = source.slice(i, end);
+    if (!/"(steps|actions|action|kind)"\s*:/.test(slice)) continue;
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(slice);
+    } catch {
+      continue;
+    }
+    if (!looksLikeActionJson(parsed)) continue;
+    actions.push(...normalizeActionItems(parsed));
+    let s = i;
+    const label = source.slice(0, i).match(/(?:ACTIONS_JSON|IOS_ACTIONS|ACTIONS)\s*:?\s*(?:```(?:json)?\s*)?$/i);
+    if (label) s = i - label[0].length;
+    let e = end;
+    const after = source.slice(end).match(/^\s*```/);
+    if (after) e = end + after[0].length;
+    ranges.push([s, e]);
+    i = e - 1;
+  }
+
+  if (ranges.length === 0) return { cleanText: source.trim(), actions: [] };
+  ranges.sort((a, b) => a[0] - b[0]);
+  let cleaned = "";
+  let cursor = 0;
+  for (const [s, e] of ranges) {
+    if (s < cursor) continue;
+    cleaned += source.slice(cursor, s);
+    cursor = e;
+  }
+  cleaned += source.slice(cursor);
+  cleaned = cleaned
+    .replace(/^\s*(?:ACTIONS_JSON|IOS_ACTIONS)\s*:?\s*$/gim, "")
+    .replace(/```(?:json)?\s*```/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return { cleanText: cleaned, actions };
 }
 
 export const DEFAULT_MACROS: readonly Macro[] = [

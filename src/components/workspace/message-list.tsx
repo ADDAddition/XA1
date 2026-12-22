@@ -207,7 +207,7 @@ export function MessageList({
                 <ThinkingBlock
                   message={message}
                   locale={locale}
-                  defaultOpen={showThinking && isLastBot}
+                  defaultOpen={false}
                 />
               ) : null}
               <div

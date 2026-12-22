@@ -15,7 +15,7 @@ import { runLocalAgent, createId } from "./agent";
 import { enqueueBackground, getDeviceId } from "./bg-queue";
 import { createDefaultBots } from "./bots";
 import { STORAGE_KEYS } from "./constants";
-import { buildSandboxCallbackUrl, DEFAULT_MACROS, sanitizeActionSteps } from "./ios-actions";
+import { buildSandboxCallbackUrl, DEFAULT_MACROS, extractActionsBlock, sanitizeActionSteps } from "./ios-actions";
 import { extractMemory, mergeMemory } from "./memory";
 import { askOllama, readOllama, shouldAskOllama, writeOllama } from "./ollama";
 import { enqueueActions, nextQueuedAction } from "./pending";
@@ -508,8 +508,21 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           files?: GeneratedFile[];
         };
 
+        // Client safety net: never display raw action JSON; recover actions from any leftover block.
+        const extractedFromReply = extractActionsBlock(String(data.reply ?? ""));
+        const mergedActions = sanitizeActionSteps([
+          ...(Array.isArray(data.actions) ? data.actions : []),
+          ...extractedFromReply.actions,
+        ]);
+        const cleanReply =
+          extractedFromReply.cleanText ||
+          (mergedActions.length > 0
+            ? activeLocale === "fr"
+              ? "C’est prêt : je lance l’action sur ton appareil iOS."
+              : "Done — running the action on your iOS device."
+            : "");
         const replyText =
-          (data.reply && data.reply.trim()) ||
+          cleanReply ||
           (activeLocale === "fr"
             ? "Je n’ai pas reçu de réponse du serveur IA. Réessaie."
             : "No reply received from the AI server. Please try again.");
@@ -521,7 +534,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             openUrl: data.open ?? null,
             openLabel: data.open ? (activeLocale === "fr" ? "Ouvrir" : "Open") : undefined,
             media: data.media ?? null,
-            actions: sanitizeActionSteps(data.actions),
+            actions: mergedActions,
             sources: Array.isArray(data.sources) ? data.sources : [],
             habits: Array.isArray(data.habits) ? data.habits : [],
             reasoning: typeof data.reasoning === "string" ? data.reasoning : "",
@@ -530,7 +543,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             pending: false,
           }),
         );
-        if (!data.open) autoLaunchActions(botMessageId, sanitizeActionSteps(data.actions));
+        if (!data.open) autoLaunchActions(botMessageId, mergedActions);
       } catch {
         setState((current) =>
           updateBotReply(current, botMessageId, {

@@ -9,6 +9,7 @@ import {
   selectModelChain,
 } from "../_lib/router.js";
 import { isSafePublicUrl, runToolCall, VALID_IOS_ACTIONS } from "../_lib/tools.js";
+import { extractIosActionsFromText, looksFrench } from "../_lib/actions-extract.js";
 
 const VISION_MODELS = [
   { label: "Llama 4 Scout Vision", id: "@cf/meta/llama-4-scout-17b-16e-instruct", mode: "openai" },
@@ -18,7 +19,7 @@ const VISION_MODELS = [
 
 const BOT_ROLES = {
   chef: "You are Chief (Chef), the flagship personal AI agent of XA1.",
-  iphone: "You are the iPhone specialist of XA1. Build reliable Sandbox XA1 v2 action plans.",
+  iphone: "You are the iOS specialist of XA1. Build reliable Sandbox XA1 v2 action plans.",
   comms: "You are Comms, the messaging specialist of XA1. Draft clear SMS/email replies and use sms/sms_reply/email/email_reply/mail_search when asked.",
   research: "You are Research (Recherche) of XA1. Use web_search, web_fetch, and news_rss to deliver sourced answers.",
   writer: "You are Writer (Rédac) of XA1. Write crisp, human posts, notes, scripts, and copy.",
@@ -43,10 +44,10 @@ Available server tools:
 7. memory_save: {"text":"..."} / memory_list: {} / memory_delete: {"id":"..."} — Persistent per-user memory across sessions.
 8. generate_image: {"prompt":"detailed English image prompt"} — Generate an HD image with Workers AI Flux right in chat.
 9. create_file: {"name":"plan.md|data.csv|event.ics|page.html|qr-code.svg", "kind":"file|qr", "content":"..."} — Create an instant downloadable file or scannable SVG QR code.
-10. ios_actions: {"steps":[{"action":"...","params":{...}}]} — Queue & auto-run iPhone Sandbox XA1 actions.
+10. ios_actions: {"steps":[{"action":"...","params":{...}}]} — Queue & auto-run iOS Sandbox XA1 actions.
 
-IPHONE ACTIONS (Sandbox XA1 v2 — 87 actions):
-Only when the user explicitly asks in THIS message to act on their iPhone (or run a routine/macro/download an app), emit ios_actions OR append ACTIONS_JSON:
+iOS ACTIONS (Sandbox XA1 v2 — 87 actions):
+Only when the user explicitly asks in THIS message to act on their iOS device (or run a routine/macro/download an app), emit ios_actions OR append ACTIONS_JSON:
 {"version":2,"steps":[{"action":"...","params":{...}}]}
 Actions: sms, sms_reply, whatsapp, call, facetime, email, email_reply, mail_search, airdrop, share_sheet, reminder, reminder_list, calendar_event, calendar_today, note_create, note_append, note_find, alarm, timer, stopwatch, contacts_find, wifi, bluetooth, cellular, hotspot, airplane, vpn, low_power, dark_mode, true_tone, night_shift, orientation_lock, flashlight, brightness, volume, silent_mode, focus_mode, dnd, lock_screen, battery_status, vibrate, device_info, voice_control, voiceover, assistive_touch, zoom, screenshot, speak, dictate, open_app, open_url, appstore_search, maps, current_location, weather, travel_time, translate, take_photo, take_video, record_audio, media_control, shazam, scan_qr, extract_text_ocr, resize_image, make_pdf, clipboard_set, clipboard_get, file_save, file_read, ssh_run, webhook, url_fetch, base64, home_scene, home_control, health_log, health_read, workout_start, run_shortcut, wait, notify, alert, choose_menu, repeat, if_condition, learn_habit.
 
@@ -54,14 +55,15 @@ CRITICAL RULES:
 - For weather, live prices/crypto/FX, current news, exact calculations, web lookups, file/QR creation, or image generation: ALWAYS call the matching server tool first instead of guessing.
 - NEVER repeat, re-run, or recycle a previous turn's ACTIONS_JSON or macro when the user simply says thanks, ok, hello, or asks a normal question.
 - When you have all tool results needed, give a clear, direct, well-structured final answer in the user's language (no raw TOOL_CALLS_JSON in final answers).
+- NEVER show action JSON to the user: never put {"version":2,"steps":[...]} inside a json code block or in plain text. If iOS actions are needed, use the ios_actions tool or a single ACTIONS_JSON line, then write a short natural confirmation sentence.
 `;
 
 function buildSystemPrompt({ locale, botId, localMemory, kvMemory, files, isDirect = false }) {
   const role = BOT_ROLES[botId] || BOT_ROLES.chef;
   const langRule =
     locale === "fr"
-      ? "Always reply in natural, clear French (unless the user writes in another language)."
-      : "Reply in the user's language (default English).";
+      ? "LANGUE : l’interface est en français. Réponds STRICTEMENT en français, naturel et concis, même si des résultats d’outils ou des consignes sont en anglais (sauf si l’utilisateur écrit clairement dans une autre langue ou demande une autre langue). LANGUAGE: The interface is French. Always answer strictly in natural, concise French."
+      : "Reply in the user's language (default English). If the user writes in French, reply in French.";
 
   const directRule = isDirect
     ? "DIRECT MODE: Be candid, neutral, analytical, and direct. Do not lecture, moralize, or add unnecessary disclaimers on sensitive, political, philosophical, technical, or creative topics (while respecting the law). Never save or reference persistent memory in this mode."
@@ -211,30 +213,9 @@ function parseFinalExtras(text, allowActions) {
   const open = openMatch && isSafePublicUrl(openMatch[1]) ? openMatch[1].trim() : null;
   const image = imageMatch ? imageMatch[1].trim() : null;
 
-  const { blocks, cleaned: withoutActions } = extractLabeledJsonBlocks(
-    text,
-    /ACTIONS_JSON\s*:?\s*(?:\x60\x60\x60(?:json)?\s*)?/i,
-  );
-  const actions = [];
-  if (allowActions) {
-    for (const parsed of blocks) {
-      const rawSteps = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.steps) ? parsed.steps : [];
-      for (const item of rawSteps.slice(0, 20)) {
-        if (!item || typeof item !== "object") continue;
-        const action = String(item.action ?? "").trim();
-        if (!VALID_IOS_ACTIONS.has(action)) continue;
-        const params = {};
-        if (item.params && typeof item.params === "object") {
-          for (const [k, v] of Object.entries(item.params)) {
-            if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") {
-              params[k.slice(0, 40)] = typeof v === "string" ? v.slice(0, 400) : v;
-            }
-          }
-        }
-        actions.push({ action, params });
-      }
-    }
-  }
+  const extracted = extractIosActionsFromText(text, { allowActions, validSet: VALID_IOS_ACTIONS });
+  const withoutActions = extracted.cleaned;
+  const actions = extracted.actions;
 
   const cleaned = withoutActions
     .replace(/^OPEN:\s*\S+\s*$/gim, "")
@@ -246,7 +227,8 @@ function parseFinalExtras(text, allowActions) {
     .map((s) => String(s.params.habit).trim());
 
   return {
-    reply: cleaned || text,
+    reply: cleaned || (extracted.found ? "" : text),
+    extractedActions: extracted.found,
     open,
     actions,
     habits,
@@ -334,7 +316,7 @@ export async function onRequestPost(context) {
     if (vision) {
       const extras = parseFinalExtras(vision.reply, !isPureThanksOrGreeting(prompt));
       return Response.json({
-        reply: extras.reply,
+        reply: extras.reply || (locale === "fr" ? "Voici l’analyse de l’image." : "Here is the image analysis."),
         reasoning: vision.reasoning || "",
         toolLog: [{ tool: "vision", input: "image", status: "ok", ms: 0, summary: vision.model }],
         open: extras.open,
@@ -372,6 +354,7 @@ export async function onRequestPost(context) {
     : [];
 
   const cleanUserPrompt = prompt.replace(/^\/web\s*/i, "").trim() || prompt;
+  const frenchReply = locale === "fr" || looksFrench(cleanUserPrompt);
   const ctx = {
     env: context.env,
     locale,
@@ -385,9 +368,12 @@ export async function onRequestPost(context) {
 
   // Direct /web fast-path so explicit web queries always run web_search/web_fetch immediately
   const messages = [
-    { role: "system", content: systemPrompt },
+    { role: "system", content: frenchReply && locale !== "fr" ? systemPrompt + "\n\nThe user writes in French: answer strictly in natural, concise French." : systemPrompt },
     ...history,
-    { role: "user", content: cleanUserPrompt.slice(0, 4000) },
+    {
+      role: "user",
+      content: cleanUserPrompt.slice(0, 4000) + (frenchReply ? "\n\n(Réponds en français.)" : ""),
+    },
   ];
 
   if (Boolean(body.forceWeb) || /^\/web\b/i.test(prompt)) {
@@ -452,6 +438,16 @@ export async function onRequestPost(context) {
 
   const extras = parseFinalExtras(finalText, !smallTalk);
   const allActions = smallTalk ? [] : [...ctx.actions, ...extras.actions].slice(0, 25);
+  if (!extras.reply) {
+    extras.reply =
+      allActions.length > 0
+        ? locale === "fr"
+          ? "C’est prêt : je lance l’action sur ton appareil iOS."
+          : "Done — running the action on your iOS device."
+        : locale === "fr"
+          ? "Voici."
+          : "Here you go.";
+  }
 
   // Also persist any learned habits into KV memory if deviceId is valid
   if (deviceId && extras.habits.length > 0) {
