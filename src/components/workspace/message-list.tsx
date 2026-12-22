@@ -87,10 +87,10 @@ function ThinkingBlock({
                   key={entry.tool + "-" + idx}
                   className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.03] px-2.5 py-1.5"
                 >
-                  <div className="min-w-0 flex-1">
-                    <span className="font-mono text-[11px] font-medium text-white/85">{entry.tool}</span>
+                  <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+                    <span className="shrink-0 font-mono text-[11px] font-medium text-white/85">{entry.tool}</span>
                     {entry.input && entry.input !== "{}" ? (
-                      <span className="ml-1.5 truncate text-[11px] text-white/45">{entry.input.slice(0, 65)}</span>
+                      <span className="min-w-0 flex-1 truncate text-[11px] text-white/45">{entry.input}</span>
                     ) : null}
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5 text-[10px]">
